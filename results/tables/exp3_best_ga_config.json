@@ -1,0 +1,15 @@
+{
+  "config": "PMX_pop50_mut0.3",
+  "crossover": "PMX",
+  "pop_size": 50,
+  "mutation_rate": 0.3,
+  "generations": 250,
+  "opt_cost": 121.1,
+  "ga_mean_cost": 121.1,
+  "gap_mean_pct": 0.0,
+  "gap_std_pct": 0.0,
+  "gap_min_pct": 0.0,
+  "gap_max_pct": 0.0,
+  "mean_best_gen": 51.0,
+  "mean_time_ms": 166.97
+}

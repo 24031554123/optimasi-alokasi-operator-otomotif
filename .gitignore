@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+report/
+_browser_tmp/

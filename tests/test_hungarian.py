@@ -1,0 +1,100 @@
+"""Unit tests lengkap untuk Algoritma Hungarian 6 langkah from scratch (Anggota 2)."""
+
+import numpy as np
+import pytest
+from scipy.optimize import linear_sum_assignment
+
+from src.cost_matrix import apply_monotonicity, build_cost_matrix, group_similar_efficiencies
+from src.hungarian_scratch import hungarian_solve
+from src.scenarios import (
+    FIGURE_10_EFFICIENCY,
+    FIGURE_11_COST_MATRIX,
+    FIGURE_12_REPORTED_ASSIGNMENT,
+    FIGURE_10_OPERATORS,
+    FIGURE_10_PRODUCTS,
+    get_scenario_diagonal_validation,
+)
+from src.sensitivity_duality import verify_duality_conditions
+
+
+def test_hungarian_matches_scipy_on_random_square_matrices():
+    rng = np.random.default_rng(123)
+    for n in [1, 3, 5, 10, 20, 40]:
+        for _ in range(5):
+            cost = rng.uniform(0.0, 100.0, size=(n, n))
+            res = hungarian_solve(cost)
+            r_ref, c_ref = linear_sum_assignment(cost)
+            ref_cost = float(cost[r_ref, c_ref].sum())
+
+            assert len(res.assignments) == n
+            assert len(set(res.col_ind.tolist())) == n
+            assert np.isclose(res.total_cost, ref_cost, atol=1e-7)
+
+            # Verifikasi syarat dualitas kuat pada matriks persegi
+            dual_check = verify_duality_conditions(cost, res.assignments, res.dual_u, res.dual_v)
+            assert dual_check["is_dual_feasible"]
+            assert dual_check["satisfies_complementary_slackness"]
+            assert dual_check["satisfies_strong_duality"]
+
+
+def test_hungarian_handles_ties_zeros_and_penalties():
+    # Matriks identik penuh (semua nol)
+    zeros = np.zeros((6, 6))
+    res_z = hungarian_solve(zeros)
+    assert np.isclose(res_z.total_cost, 0.0)
+    assert len(res_z.assignments) == 6
+
+    # Matriks dengan penalti terlarang 10.000
+    cost = np.array(
+        [
+            [6.0, 12.0, 0.0],
+            [10_000.0, 22.0, 13.0],
+            [3.0, 10_000.0, 14.0],
+        ]
+    )
+    res = hungarian_solve(cost)
+    r_ref, c_ref = linear_sum_assignment(cost)
+    assert np.isclose(res.total_cost, float(cost[r_ref, c_ref].sum()), atol=1e-7)
+    # Penugasan optimal menghindari sel 10.000: (0,2)=0, (1,1)=22, (2,0)=3 -> total 25
+    assert np.isclose(res.total_cost, 25.0)
+    assert dict(res.assignments) == {0: 2, 1: 1, 2: 0}
+
+
+def test_hungarian_rectangular_matrices():
+    rng = np.random.default_rng(77)
+    for m, k in [(10, 8), (8, 10), (25, 12), (5, 15)]:
+        cost = rng.uniform(5.0, 50.0, size=(m, k))
+        res = hungarian_solve(cost)
+        r_ref, c_ref = linear_sum_assignment(cost)
+        ref_cost = float(cost[r_ref, c_ref].sum())
+        assert len(res.assignments) == min(m, k)
+        assert np.isclose(res.total_cost, ref_cost, atol=1e-7)
+
+
+def test_paper_figure_11_reproduces_figure_12():
+    res = hungarian_solve(FIGURE_11_COST_MATRIX, record_history=True)
+    r_ref, c_ref = linear_sum_assignment(FIGURE_11_COST_MATRIX)
+    assert np.isclose(res.total_cost, float(FIGURE_11_COST_MATRIX[r_ref, c_ref].sum()), atol=1e-7)
+
+    # Bandingkan total biaya solusi kita vs total biaya solusi Figure 12 makalah
+    fig12_cost = sum(
+        FIGURE_11_COST_MATRIX[FIGURE_10_OPERATORS.index(op), FIGURE_10_PRODUCTS.index(prod)]
+        for op, prod in FIGURE_12_REPORTED_ASSIGNMENT.items()
+    )
+    assert np.isclose(res.total_cost, fig12_cost, atol=1e-7)
+    assert res.step_history is not None and len(res.step_history) >= 1
+
+
+def test_paper_diagonal_validation_and_rules():
+    sc = get_scenario_diagonal_validation()
+    prep = build_cost_matrix(sc["efficiency"], use_grouping=False, use_perturbation=False)
+    res = hungarian_solve(prep.cost_matrix)
+    assert res.assignments == [(i, i) for i in range(10)]
+
+    # Verifikasi fungsi monotonisitas hal. 7: 110% setelah 16 jam -> 82%
+    eff_after = apply_monotonicity(np.array([[110.0, 100.0]]), np.array([[16.0, 1.0]]))
+    assert np.allclose(eff_after, [[82.0, 99.0]])
+
+    # Verifikasi pengelompokan ±1% hal. 9: 96->96, 100->99, 99->99
+    grouped = group_similar_efficiencies(np.array([96.0, 100.0, 99.0]))
+    assert np.allclose(grouped, [96.0, 99.0, 99.0])

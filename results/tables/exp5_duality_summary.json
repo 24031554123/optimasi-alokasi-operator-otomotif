@@ -1,0 +1,53 @@
+{
+  "scenario_a_hungarian_duality": {
+    "primal_objective": 121.10000000000001,
+    "dual_objective": 121.1,
+    "duality_gap": 1.4210854715202004e-14,
+    "max_dual_feasibility_violation": 3.552713678800501e-15,
+    "max_complementary_slackness_residual": 3.552713678800501e-15,
+    "is_dual_feasible": true,
+    "satisfies_complementary_slackness": true,
+    "satisfies_strong_duality": true
+  },
+  "scenario_a_lp_relaxation_duality": {
+    "primal_objective": 121.10000000000001,
+    "dual_objective": 121.10000000000001,
+    "duality_gap": 0.0,
+    "max_dual_feasibility_violation": 1.7763568394002505e-15,
+    "max_complementary_slackness_residual": 0.0,
+    "is_dual_feasible": true,
+    "satisfies_complementary_slackness": true,
+    "satisfies_strong_duality": true
+  },
+  "scenario_f_real55x12_duality": {
+    "primal_objective": 6589.761100000003,
+    "dual_objective": 6589.761100000002,
+    "duality_gap": 9.094947017729282e-13,
+    "max_dual_feasibility_violation": -0.0,
+    "max_complementary_slackness_residual": 0.0,
+    "is_dual_feasible": true,
+    "satisfies_complementary_slackness": true,
+    "satisfies_strong_duality": true
+  },
+  "monotonicity_switch_hour_op1_prodA": 9.0,
+  "most_sensitive_pair_scenario_a": {
+    "operator": "OPERATOR 6",
+    "assigned_task": "I",
+    "cost_cij": 30.5,
+    "dual_u_i": 9.4,
+    "dual_v_j": 21.1,
+    "allowable_cost_increase": 0.1,
+    "closest_alt_task": "C",
+    "closest_alt_reduced_cost": 0.0
+  },
+  "most_robust_pair_scenario_a": {
+    "operator": "OPERATOR 1",
+    "assigned_task": "A",
+    "cost_cij": 0.4,
+    "dual_u_i": 2.8,
+    "dual_v_j": -2.4,
+    "allowable_cost_increase": 8.7,
+    "closest_alt_task": "J",
+    "closest_alt_reduced_cost": 6.5
+  }
+}

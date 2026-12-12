@@ -1,0 +1,12 @@
+scenario,shape_real,shape_square,hungarian_cost,scipy_cost,milp_cost,max_abs_diff,exact_match_all_3,hungarian_iters,hungarian_ms,scipy_ms,milp_ms,real_assigned_eff_mean,forbidden_assigned,notes
+Paper Figure 11 -> Figure 12,10x10,10x10,121.1,121.1,121.1,0.0,True,9,1.912,0.035,110.178,,0,Biaya Figure 12 makalah = 121.1000 (cocok eksak)
+Diagonal Validation (Hal. 12),10x10,10x10,0.0,0.0,0.0,0.0,True,1,0.444,0.025,90.24,105.0,0,
+"Scenario A (10x10, eksak)",10x10,10x10,127.0,127.0,127.0,0.0,True,5,0.805,0.019,83.716,97.3,0,
+"Scenario A (10x10, group+pert)",10x10,10x10,123.3298,123.3298,123.3298,0.0,True,9,1.309,0.017,93.404,96.09,0,
+Scenario B (10 op x 8 prod),10x8,10x10,277.0,277.0,277.0,0.0,True,5,1.674,0.029,108.911,102.88,0,"Operator tanpa tugas (dummy col): OPERATOR 9, OPERATOR 10"
+Scenario C (8 op x 10 prod),8x10,10x10,277.0,277.0,277.0,0.0,True,8,4.347,0.03,105.538,102.88,0,"Produk antre (dummy row): J, I"
+"Scenario D (10x10, monotonisitas)",10x10,10x10,137.0,137.0,137.0,0.0,True,8,1.564,0.025,109.608,95.3,0,Op 1 (A=16j -> 82%) dialihkan ke Produk J
+"Scenario E1 (Op1-E=120%, tanpa larangan)",10x10,10x10,210.0,210.0,210.0,0.0,True,6,2.634,0.034,104.962,98.0,0,Op 1 (E=120%) ditugaskan ke Produk E
+"Scenario E2 (Op1-E=120%, larang Op1-E)",10x10,10x10,237.0,237.0,237.0,0.0,True,8,1.551,0.024,108.323,95.3,0,"Setelah E dilarang, Op 1 dialihkan ke Produk J"
+"Scenario F (Data Riil 55x12, tanpa mono)",55x12,55x55,6589.7611,6589.7611,6589.7611,0.0,True,51,44.56,0.097,545.407,111.69,0,12 produk dialokasikan tanpa pelanggaran kompetensi
+"Scenario F (Data Riil 55x12, dengan mono)",55x12,55x55,6590.0944,6590.0944,6590.0944,0.0,True,52,25.451,0.072,518.381,111.66,0,

@@ -1,0 +1,46 @@
+{
+  "scenario_d": {
+    "op1_eff_prod_A_before": 110.0,
+    "op1_eff_prod_A_after_16h": 82.0,
+    "op1_assigned_before": "A",
+    "op1_assigned_after": "J",
+    "n_operators_changed": 3
+  },
+  "scenario_f_real_data": {
+    "n_products_reassigned_due_to_monotony": 0,
+    "reassigned_products": [],
+    "assignment_without_monotony": {
+      "G": "10203",
+      "A": "10561",
+      "ATY0048": "10732",
+      "C": "11114",
+      "H": "11117",
+      "ATY0043": "11356",
+      "E": "11407",
+      "B": "11615",
+      "F": "11625",
+      "ATY0047": "11717",
+      "I": "11760",
+      "D": "11776"
+    },
+    "assignment_with_monotony": {
+      "G": "10203",
+      "A": "10561",
+      "ATY0048": "10732",
+      "C": "11114",
+      "H": "11117",
+      "ATY0043": "11356",
+      "E": "11407",
+      "B": "11615",
+      "F": "11625",
+      "ATY0047": "11717",
+      "I": "11760",
+      "D": "11776"
+    }
+  },
+  "paper_audit_notes": [
+    "Figure 14 (hal. 13): sel (OPERATOR 10', A) tercetak 11.1, padahal secara matematis H_max - 0 ≈ 111.1 (typo desimal/digit pada makalah).",
+    "Persamaan (2) (hal. 10): untuk matriks persegi n x n, kendala sum_j x_ij <= 1 seharusnya ketat menjadi == 1; tanda <= 1 hanya berlaku pada matriks persegi panjang m > k sebelum padding.",
+    "Penalti tetap 10000 tidak mendeteksi ketaklayakan (infeasibility) bila kondisi Hall dilanggar atau operator tunggal absen (mis. produk ATY0048 pada data industri riil)."
+  ]
+}

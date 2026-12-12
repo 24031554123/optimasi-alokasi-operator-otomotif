@@ -1,0 +1,11 @@
+operator,hungarian_product,reported_fig12_product,cost_cij,matches_fig12
+OPERATOR 1,A,A,0.4,True
+OPERATOR 2,B,B,0.2,True
+OPERATOR 3,F,F,8.8,True
+OPERATOR 4,E,E,15.0,True
+OPERATOR 5,J,J,39.5,True
+OPERATOR 6,I,I,30.5,True
+OPERATOR 7,C,C,0.0,True
+OPERATOR 8,H,H,8.9,True
+OPERATOR 9,G,G,8.7,True
+OPERATOR 10,D,D,9.1,True

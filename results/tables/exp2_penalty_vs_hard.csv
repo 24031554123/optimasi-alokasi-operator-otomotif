@@ -1,0 +1,6 @@
+test_case,truly_feasible,hungarian_penalty_status,hungarian_penalty_cost,hungarian_forbidden_violations,milp_hard_status,milp_hard_cost,milp_hard_violations
+Scenario E (Layak: Op1 dilarang di Prod E),True,Optimal,237.0,0,Optimal,237.0,0.0
+"Scenario F (Data Riil 55x12, kompetensi empiris)",True,Optimal,389.91,0,Optimal,389.91,0.0
+Infeasible 1 (Produk J tanpa operator terlatih),False,Optimal (SILENT VIOLATION!),10087.0,1,Infeasible,,
+Infeasible 2 (Hall violation: Prod I & J hanya Op 1),False,Optimal (SILENT VIOLATION!),10107.0,1,Infeasible,,
+Infeasible 3 (Data Riil 55x12: Op tunggal ATY0048 absen),False,Optimal (SILENT VIOLATION!),10293.96,1,Infeasible,,

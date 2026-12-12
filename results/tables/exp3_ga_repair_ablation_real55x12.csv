@@ -1,0 +1,3 @@
+variant,optimal_real_cost,ga_mean_cost,mean_gap_pct,mean_forbidden_violations,zero_violation_runs,mean_time_ms
+GA Penalti Murni (tanpa repair),389.9093,12421.7422,3085.8,1.2,1/5,512.8
+GA + Swap Repair,389.9093,391.6012,0.43,0.0,5/5,3431.17
