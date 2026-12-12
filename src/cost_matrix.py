@@ -43,6 +43,14 @@ class PreparedAssignmentProblem:
     n_real_cols: int
     h_max: float
 
+    def real_assignments(self, assignments: Sequence[Tuple[int, int]]) -> List[Tuple[int, int]]:
+        """Mengembalikan pasangan penugasan nyata (membuang baris/kolom dummy)."""
+        return [
+            (r, c)
+            for r, c in assignments
+            if not self.is_dummy_row[r] and not self.is_dummy_col[c]
+        ]
+
 
 def apply_monotonicity(
     efficiency: np.ndarray,
@@ -60,6 +68,8 @@ def apply_monotonicity(
     hrs = np.asarray(hours_worked, dtype=float)
     if eff.shape != hrs.shape:
         raise ValueError(f"Dimensi efficiency {eff.shape} != hours_worked {hrs.shape}")
+    if np.any(hrs < 0):
+        raise ValueError("hours_worked tidak boleh bernilai negatif.")
 
     penalty = np.where(
         hrs <= threshold_hours,
@@ -108,6 +118,8 @@ def group_similar_efficiencies(
     efficiency: np.ndarray, step: float = GROUPING_STEP
 ) -> np.ndarray:
     """Mengelompokkan efisiensi dalam rentang ±1%: floor(H / 3) * 3 (Gambar 8 makalah)."""
+    if step <= 0:
+        raise ValueError("step harus bernilai positif (> 0).")
     eff = np.asarray(efficiency, dtype=float)
     return np.floor(eff / step) * step
 
@@ -145,8 +157,18 @@ def build_cost_matrix(
       Ini selaras persis dengan Gambar 13 dan Gambar 14 pada makalah.
     """
     eff = np.asarray(efficiency, dtype=float).copy()
+    if eff.ndim != 2:
+        raise ValueError("efficiency harus berbentuk matriks 2 dimensi.")
     m_orig, k_orig = eff.shape
+    if m_orig == 0 or k_orig == 0:
+        raise ValueError("efficiency tidak boleh kosong.")
+    if not np.isfinite(eff).all():
+        raise ValueError("efficiency mengandung NaN atau Inf.")
 
+    if row_labels is not None and len(row_labels) != m_orig:
+        raise ValueError(f"Panjang row_labels ({len(row_labels)}) != jumlah baris ({m_orig}).")
+    if col_labels is not None and len(col_labels) != k_orig:
+        raise ValueError(f"Panjang col_labels ({len(col_labels)}) != jumlah kolom ({k_orig}).")
     r_labels = list(row_labels) if row_labels is not None else [f"OP_{i + 1}" for i in range(m_orig)]
     c_labels = list(col_labels) if col_labels is not None else [f"PROD_{j + 1}" for j in range(k_orig)]
 
@@ -172,7 +194,12 @@ def build_cost_matrix(
     if use_grouping:
         eff = group_similar_efficiencies(eff)
 
-    # 4. Perluasan menjadi matriks persegi n x n (Gambar 5 makalah)
+    # 4. Perturbasi acak pada sel nyata saja (sebelum padding agar sel dummy tetap 0.0)
+    if use_perturbation:
+        rng = np.random.default_rng(seed)
+        eff = np.maximum(0.0, apply_perturbation(eff, rng))
+
+    # 5. Perluasan menjadi matriks persegi n x n (Gambar 5 makalah)
     n = max(m, k)
     eff_sq = np.zeros((n, n), dtype=float)
     eff_sq[:m, :k] = eff
@@ -189,11 +216,6 @@ def build_cost_matrix(
     if k < n:
         is_dummy_col[k:] = True
         c_labels.extend([f"DUMMY_PROD_{idx + 1}'" for idx in range(n - k)])
-
-    # 5. Perturbasi acak (jika aktif)
-    if use_perturbation:
-        rng = np.random.default_rng(seed)
-        eff_sq = apply_perturbation(eff_sq, rng)
 
     # 6. Konversi efisiensi -> biaya: C_ij = H_max - H_ij (Persamaan 1)
     h_max = float(np.max(eff_sq))

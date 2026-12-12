@@ -14,12 +14,10 @@ from __future__ import annotations
 import json
 from typing import Dict
 
-import numpy as np
 import pandas as pd
 
 from src.config import TABLES_DIR
 from src.cost_matrix import build_cost_matrix
-from src.hungarian_scratch import hungarian_solve
 from src.milp_model import solve_assignment_lp_duals
 from src.scenarios import (
     FIGURE_10_EFFICIENCY,
@@ -64,6 +62,11 @@ def run_exp5_sensitivity_duality() -> Dict:
         prep_f.cost_matrix,
         row_labels=prep_f.row_labels,
         col_labels=prep_f.col_labels,
+        is_dummy_col=prep_f.is_dummy_col,
+    )
+    lp_f = solve_assignment_lp_duals(prep_f.cost_matrix)
+    dual_lp_f = verify_duality_conditions(
+        prep_f.cost_matrix, lp_f.assignments, lp_f.dual_u, lp_f.dual_v
     )
     # Filter hanya 12 produk nyata (non-dummy)
     df_sens_f_real = df_sens_f_all[
@@ -71,7 +74,7 @@ def run_exp5_sensitivity_duality() -> Dict:
     ].sort_values("assigned_task")
     df_sens_f_real.to_csv(TABLES_DIR / "exp5_sensitivity_scenario_f_real.csv", index=False)
 
-    # 3. Sapuan sensitivitas monotonisitas (0..20 jam) pada Operator 1 - Produk A
+    # 3. Sapuan sensitivitas monotonisitas (0..20 jam) pada Operator 1 - Produk A (Skenario D: base_hours=1.0)
     df_mono_sweep = monotonicity_threshold_sweep(
         FIGURE_10_EFFICIENCY,
         target_op_idx=0,
@@ -79,6 +82,7 @@ def run_exp5_sensitivity_duality() -> Dict:
         hours_grid=list(range(0, 21)),
         row_labels=FIGURE_10_OPERATORS,
         col_labels=FIGURE_10_PRODUCTS,
+        base_hours=1.0,
     )
     df_mono_sweep.to_csv(TABLES_DIR / "exp5_monotonicity_sweep.csv", index=False)
 
@@ -90,6 +94,7 @@ def run_exp5_sensitivity_duality() -> Dict:
         "scenario_a_hungarian_duality": dual_h_a,
         "scenario_a_lp_relaxation_duality": dual_lp_a,
         "scenario_f_real55x12_duality": dual_h_f,
+        "scenario_f_lp_relaxation_duality": dual_lp_f,
         "monotonicity_switch_hour_op1_prodA": switch_hour,
         "most_sensitive_pair_scenario_a": df_sens_a.sort_values("allowable_cost_increase")
         .iloc[0]
@@ -101,7 +106,7 @@ def run_exp5_sensitivity_duality() -> Dict:
         .to_dict(),
     }
     with open(TABLES_DIR / "exp5_duality_summary.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, ensure_ascii=False)
+        json.dump(summary, f, indent=2, ensure_ascii=False, allow_nan=False)
 
     print("=== EKSPERIMEN 5A: SENSITIVITAS SKENARIO A (FIGURE 11) ===")
     print(df_sens_a.to_string(index=False))
@@ -109,8 +114,9 @@ def run_exp5_sensitivity_duality() -> Dict:
     print(df_sens_f_real.to_string(index=False))
     print(f"\nTitik ambang pergeseran monotonisitas Op 1 - Produk A: {switch_hour} jam")
     print("Strong duality gap Scenario A (Hungarian):", dual_h_a["duality_gap"])
-    print("Strong duality gap Scenario A (LP Relax):", dual_lp_a["duality_gap"])
-    print("Strong duality gap Scenario F (55x55):   ", dual_h_f["duality_gap"])
+    print("Strong duality gap Scenario A (LP Relax): ", dual_lp_a["duality_gap"])
+    print("Strong duality gap Scenario F (Hungarian):", dual_h_f["duality_gap"])
+    print("Strong duality gap Scenario F (LP Relax): ", dual_lp_f["duality_gap"])
     return {
         "sens_a": df_sens_a,
         "sens_f": df_sens_f_real,

@@ -110,22 +110,27 @@ def hungarian_solve(
     """Menyelesaikan masalah penugasan minimasi biaya menggunakan Hungarian 6 langkah.
 
     Mendukung matriks persegi n x n maupun matriks persegi panjang m x k
-    (otomatis menambahkan dummy dengan biaya pad = max(C) lalu membuangnya di Langkah 6).
+    (otomatis menambahkan dummy dengan biaya pad = 0.0 lalu membuangnya di Langkah 6
+    dan menggeser potensial dual agar tetap memenuhi dualitas kuat persegi panjang).
     """
     t0 = time.perf_counter()
     c_orig = np.asarray(cost_matrix, dtype=float)
     if c_orig.ndim != 2:
         raise ValueError("cost_matrix harus berbentuk matriks 2 dimensi.")
+    if not np.isfinite(c_orig).all():
+        raise ValueError("cost_matrix mengandung NaN atau Inf.")
 
     m, k = c_orig.shape
     if m == 0 or k == 0:
         raise ValueError("cost_matrix tidak boleh kosong.")
 
-    # Jika matriks tidak persegi, perluas sementara menjadi n x n (Langkah 6 akan membuang dummy)
+    scale = float(np.max(np.abs(c_orig)))
+    eff_tol = tol * scale if scale > 0.0 else tol
+
+    # Jika matriks tidak persegi, perluas sementara menjadi n x n dengan pad 0.0
     n = max(m, k)
     if m != k:
-        pad_val = float(np.max(c_orig))
-        c_sq = np.full((n, n), pad_val, dtype=float)
+        c_sq = np.zeros((n, n), dtype=float)
         c_sq[:m, :k] = c_orig
     else:
         c_sq = c_orig.copy()
@@ -144,7 +149,7 @@ def hungarian_solve(
     col_mins = np.min(reduced, axis=0)
     v += col_mins
     reduced = c_sq - u[:, None] - v[None, :]
-    reduced[np.abs(reduced) <= tol] = 0.0
+    reduced[np.abs(reduced) <= eff_tol] = 0.0
 
     row_to_col = [-1] * n
     col_to_row = [-1] * n
@@ -157,7 +162,7 @@ def hungarian_solve(
             raise RuntimeError("Algoritma Hungarian melebihi batas iterasi maksimum.")
 
         # Bangun daftar ketetanggaan graf nol
-        zero_mask = reduced <= tol
+        zero_mask = reduced <= eff_tol
         zero_adj = [np.flatnonzero(zero_mask[r]).tolist() for r in range(n)]
 
         # Pastikan pencocokan sebelumnya masih berada di sel nol
@@ -199,7 +204,7 @@ def hungarian_solve(
 
         reduced = c_sq - u[:, None] - v[None, :]
         # Hilangkan error pembulatan negatif mikroskopis
-        reduced[np.abs(reduced) <= tol] = 0.0
+        reduced[np.abs(reduced) <= eff_tol] = 0.0
 
     # --- LANGKAH 6: Ekstraksi Penugasan Optimal & Hapus Baris/Kolom Dummy ---
     assignments = sorted(
@@ -209,6 +214,16 @@ def hungarian_solve(
     col_ind = np.array([c for _, c in assignments], dtype=int)
     total_cost = float(sum(c_orig[r, c] for r, c in assignments))
     elapsed = time.perf_counter() - t0
+
+    # Geser dual pada matriks persegi panjang agar baris/kolom tak tertugaskan bernilai 0
+    if m > k:
+        d = float(v[k])
+        u += d
+        v -= d
+    elif m < k:
+        d = float(u[m])
+        u -= d
+        v += d
 
     return HungarianResult(
         row_ind=row_ind,

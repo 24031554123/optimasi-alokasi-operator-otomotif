@@ -64,7 +64,7 @@ def _ox_lists(p1: List[int], p2: List[int], py_rng: random.Random) -> Tuple[List
         child[a : b + 1] = seg
         in_seg = set(seg)
         pos = (b + 1) % n
-        for g in b_par:
+        for g in b_par[b + 1 :] + b_par[: b + 1]:
             if g not in in_seg:
                 child[pos] = g
                 pos += 1
@@ -201,20 +201,33 @@ def genetic_algorithm_solve(
     c_orig = np.asarray(cost_matrix, dtype=float)
     if c_orig.ndim != 2:
         raise ValueError("cost_matrix harus matriks 2 dimensi.")
+    if c_orig.shape[0] == 0 or c_orig.shape[1] == 0:
+        raise ValueError("cost_matrix tidak boleh kosong.")
+    if not np.isfinite(c_orig).all():
+        raise ValueError("cost_matrix mengandung NaN atau Inf.")
+    if pop_size < 1:
+        raise ValueError("pop_size harus >= 1.")
+    if generations < 0:
+        raise ValueError("generations harus >= 0.")
+    if tournament_size < 1:
+        raise ValueError("tournament_size harus >= 1.")
+    if elitism_count < 0:
+        raise ValueError("elitism_count harus >= 0.")
 
     m, k = c_orig.shape
     n = max(m, k)
 
-    # Padding ke n x n bila persegi panjang
+    # Padding ke n x n dengan 0.0 agar peringkat tetap identik dan histori biaya sejajar dengan biaya nyata
     if m != k:
-        pad_val = float(np.max(c_orig))
-        c_sq = np.full((n, n), pad_val, dtype=float)
+        c_sq = np.zeros((n, n), dtype=float)
         c_sq[:m, :k] = c_orig
     else:
         c_sq = c_orig.copy()
 
     if constraint_matrix is not None:
         r_orig = np.asarray(constraint_matrix, dtype=int)
+        if r_orig.shape != c_orig.shape:
+            raise ValueError(f"Dimensi constraint_matrix {r_orig.shape} != cost_matrix {c_orig.shape}.")
         r_sq = np.ones((n, n), dtype=int)
         r_sq[:m, :k] = r_orig
         r_list: Optional[List[List[int]]] = r_sq.tolist()
@@ -264,14 +277,21 @@ def genetic_algorithm_solve(
 
     elites = min(elitism_count, pop_size)
     t_size = min(tournament_size, pop_size)
+    repair_max_swaps = min(n, max(5, n // 4))
 
     for gen in range(1, generations + 1):
         costs_list = costs.tolist()
 
         # Elitisme: simpan individu terbaik
-        elite_indices = np.argpartition(costs, elites)[:elites]
-        elite_indices = elite_indices[np.argsort(costs[elite_indices])]
-        new_pop: List[List[int]] = [population[int(i)][:] for i in elite_indices]
+        if elites == 0:
+            new_pop: List[List[int]] = []
+        elif elites == pop_size:
+            elite_indices = np.argsort(costs)
+            new_pop = [population[int(i)][:] for i in elite_indices]
+        else:
+            elite_indices = np.argpartition(costs, elites)[:elites]
+            elite_indices = elite_indices[np.argsort(costs[elite_indices])]
+            new_pop = [population[int(i)][:] for i in elite_indices]
 
         while len(new_pop) < pop_size:
             # Tournament selection (2 induk) dalam O(t_size)
@@ -310,8 +330,8 @@ def genetic_algorithm_solve(
 
             # Perbaikan kendala terlarang opsional
             if repair_forbidden and r_list is not None:
-                c1 = _repair_list(c1, c_list, r_list, py_rng, max_swaps=5)
-                c2 = _repair_list(c2, c_list, r_list, py_rng, max_swaps=5)
+                c1 = _repair_list(c1, c_list, r_list, py_rng, max_swaps=repair_max_swaps)
+                c2 = _repair_list(c2, c_list, r_list, py_rng, max_swaps=repair_max_swaps)
 
             new_pop.append(c1)
             if len(new_pop) < pop_size:

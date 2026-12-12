@@ -1,6 +1,7 @@
 """Unit tests untuk model MILP PuLP (Anggota 1) dan Algoritma Genetika (Anggota 3)."""
 
 import numpy as np
+import pytest
 from scipy.optimize import linear_sum_assignment
 
 from src.genetic_algorithm import (
@@ -94,3 +95,85 @@ def test_ga_solves_small_problem_near_optimally():
     gap_pct = (res_ga.best_cost - res_hung.total_cost) / res_hung.total_cost * 100.0
     assert gap_pct <= 5.0
     assert len(res_ga.best_cost_history) == 251
+
+
+def test_ga_rectangular_with_forbidden_penalty_has_consistent_history():
+    cost = np.array(
+        [
+            [10.0, 10_000.0, 10_000.0],
+            [10_000.0, 12.0, 20.0],
+            [10_000.0, 15.0, 8.0],
+            [5.0, 10_000.0, 10_000.0],
+            [10_000.0, 9.0, 14.0],
+        ]
+    )
+    cons = (cost < 9_000.0).astype(int)
+    res = genetic_algorithm_solve(
+        cost,
+        constraint_matrix=cons,
+        pop_size=40,
+        generations=40,
+        repair_forbidden=True,
+        seed=42,
+    )
+    assert len(res.assignments) == 3
+    assert res.forbidden_violations == 0
+    assert np.isclose(res.best_cost_history[-1], res.best_cost, atol=1e-9)
+
+
+def test_ga_elitism_ge_pop_size_pmx_and_validation():
+    cost = FIGURE_11_COST_MATRIX[:5, :5]
+    # elitism_count >= pop_size must not crash
+    res_eq = genetic_algorithm_solve(cost, pop_size=10, generations=5, elitism_count=10, seed=1)
+    res_gt = genetic_algorithm_solve(cost, pop_size=10, generations=5, elitism_count=15, seed=1)
+    res_zero_elites = genetic_algorithm_solve(cost, pop_size=10, generations=5, elitism_count=0, seed=1)
+    assert len(res_eq.assignments) == 5
+    assert len(res_gt.assignments) == 5
+    assert len(res_zero_elites.assignments) == 5
+
+    # PMX end-to-end
+    res_pmx = genetic_algorithm_solve(
+        FIGURE_11_COST_MATRIX, pop_size=80, generations=120, crossover_type="pmx", seed=7
+    )
+    res_hung = hungarian_solve(FIGURE_11_COST_MATRIX)
+    assert len(res_pmx.assignments) == 10
+    assert (res_pmx.best_cost - res_hung.total_cost) / res_hung.total_cost <= 0.05
+
+    # Standard OX preserves identical parents
+    rng = np.random.default_rng(11)
+    p = np.arange(8)
+    c1, c2 = order_crossover(p, p, rng)
+    assert np.array_equal(c1, p) and np.array_equal(c2, p)
+
+    # Parameter & shape validation
+    with pytest.raises(ValueError):
+        genetic_algorithm_solve(cost, pop_size=0)
+    with pytest.raises(ValueError):
+        genetic_algorithm_solve(cost, generations=-1)
+    with pytest.raises(ValueError):
+        genetic_algorithm_solve(cost, tournament_size=0)
+    with pytest.raises(ValueError):
+        genetic_algorithm_solve(cost, elitism_count=-1)
+    with pytest.raises(ValueError):
+        genetic_algorithm_solve(cost, constraint_matrix=np.ones((4, 4), dtype=int))
+
+
+def test_milp_validation_and_rectangular_inputs():
+    with pytest.raises(ValueError):
+        solve_assignment_milp(np.array([1.0, 2.0]))
+    with pytest.raises(ValueError):
+        solve_assignment_milp(np.empty((0, 0)))
+    with pytest.raises(ValueError):
+        solve_assignment_milp(np.array([[1.0, np.nan], [2.0, 3.0]]))
+    with pytest.raises(ValueError):
+        solve_assignment_lp_duals(np.empty((0, 0)))
+    with pytest.raises(ValueError):
+        solve_assignment_lp_duals(np.array([[1.0, np.inf], [2.0, 3.0]]))
+
+    for m, k in [(5, 3), (3, 5)]:
+        cost = FIGURE_11_COST_MATRIX[:m, :k]
+        res_milp = solve_assignment_milp(cost)
+        r_ref, c_ref = linear_sum_assignment(cost)
+        assert res_milp.feasible
+        assert len(res_milp.assignments) == min(m, k)
+        assert np.isclose(res_milp.total_cost, float(cost[r_ref, c_ref].sum()), atol=1e-6)

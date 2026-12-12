@@ -1,6 +1,6 @@
 {
-  "config": "PMX_pop50_mut0.3",
-  "crossover": "PMX",
+  "config": "OX_pop50_mut0.3",
+  "crossover": "OX",
   "pop_size": 50,
   "mutation_rate": 0.3,
   "generations": 250,
@@ -10,6 +10,6 @@
   "gap_std_pct": 0.0,
   "gap_min_pct": 0.0,
   "gap_max_pct": 0.0,
-  "mean_best_gen": 51.0,
-  "mean_time_ms": 166.97
+  "mean_best_gen": 30.0,
+  "mean_time_ms": 59.04
 }

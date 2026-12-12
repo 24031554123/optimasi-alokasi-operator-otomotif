@@ -91,8 +91,8 @@ def plot_fig2_ga_convergence() -> None:
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 
     # Panel A: Konvergensi 10x10 lintas konfigurasi GA
-    palette = sns.color_palette("tab10", 6)
     cols = [c for c in df_conv.columns if c not in ("generation", "hungarian_optimal")]
+    palette = sns.color_palette("tab10", len(cols))
     for idx, col in enumerate(cols):
         axes[0].plot(df_conv["generation"], df_conv[col], lw=1.9, label=col, color=palette[idx])
     axes[0].axhline(
@@ -108,12 +108,21 @@ def plot_fig2_ga_convergence() -> None:
     axes[0].legend(fontsize=8, frameon=True, loc="upper right")
 
     # Panel B: Ablasi Swap Repair pada data riil 55x12 (skala log karena penalti 10.000)
+    df_abl = pd.read_csv(TABLES_DIR / "exp3_ga_repair_ablation_real55x12.csv")
+    opt_real = float(df_abl["optimal_real_cost"].iloc[0])
     for col, color in [
         ("GA Penalti Murni (tanpa repair)", "#DC2626"),
         ("GA + Swap Repair", "#16A34A"),
     ]:
         if col in df_real.columns:
             axes[1].plot(df_real["generation"], df_real[col], lw=2.1, label=col, color=color)
+    axes[1].axhline(
+        opt_real,
+        color="black",
+        linestyle="--",
+        lw=1.8,
+        label=f"Optimal Eksak Hungarian ({opt_real:.2f})",
+    )
     axes[1].set_yscale("log")
     axes[1].set_title("(b) Konvergensi GA pada Data Industri Riil 55×12 (Skala Log)")
     axes[1].set_xlabel("Generasi")
@@ -169,7 +178,7 @@ def plot_fig4_scaling_runtime() -> None:
     axes[0].plot(df_sum["n"], df_sum["hungarian_ms_mean"], marker="s", lw=2, color="#2563EB",
                  label="Hungarian From Scratch (Python)")
     axes[0].plot(df_sum["n"], df_sum["milp_ms_mean"], marker="^", lw=2, color="#7C3AED",
-                 label="MILP PuLP (Exact Solver)")
+                 label="MILP PuLP (Exact Solver, 5 seeds)")
     axes[0].plot(df_sum["n"], df_sum["ga_ox_ms_mean"], marker="D", lw=2, color="#DC2626",
                  label="GA-OX (pop=100, gen=200)")
     axes[0].plot(df_sum["n"], df_sum["ga_pmx_ms_mean"], marker="v", lw=1.8, linestyle="--",
@@ -212,58 +221,64 @@ def plot_fig4_scaling_runtime() -> None:
 
 def plot_fig5_verification_tradeoff() -> None:
     df_grp = pd.read_csv(TABLES_DIR / "exp2_grouping_perturbation_impact.csv")
-    modes_order = [
-        "Baseline (Eksak, tanpa grouping/perturbasi)",
-        "Grouping ±1% saja (floor(H/3)*3)",
-        "Perturbasi U(-0.5, 0.5) saja",
-        "Grouping ±1% + Perturbasi U(-0.5, 0.5) [Makalah]",
-    ]
     short_labels = ["Baseline\n(Eksak)", "Grouping\n±1% Saja", "Perturbasi\nU(-0.5,0.5)", "Grouping +\nPerturbasi\n[Makalah]"]
 
-    df_a = df_grp[df_grp["dataset"] == "Scenario A (10x10)"].set_index("mode").reindex(modes_order)
-    df_f = df_grp[df_grp["dataset"] == "Scenario F (55x12 Riil)"].set_index("mode").reindex(modes_order)
+    fig, axes = plt.subplots(1, 2, figsize=(13.0, 4.8))
 
-    x = np.arange(len(short_labels))
-    w = 0.36
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.9))
+    if "scenario" in df_grp.columns and df_grp["scenario"].nunique() > 1:
+        scenarios = list(df_grp["scenario"].drop_duplicates())
+        x = np.arange(len(short_labels))
+        width = 0.36
+        sc_colors = ["#2563EB", "#EA580C"]
 
-    # Panel A: Keragaman jadwal (jumlah jadwal unik dari 30 shift)
-    b1_a = axes[0].bar(x - w / 2, df_a["unique_schedules_out_of_30"], width=w, color="#2563EB", label="Skenario A (10×10 Sintetis)")
-    b1_f = axes[0].bar(x + w / 2, df_f["unique_schedules_out_of_30"], width=w, color="#16A34A", label="Skenario F (55×12 Riil)")
-    for b in list(b1_a) + list(b1_f):
-        h = b.get_height()
-        axes[0].text(b.get_x() + b.get_width() / 2, h + 0.6, f"{int(h)}/30", ha="center", fontsize=8.5)
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(short_labels)
+        for s_idx, sc_name in enumerate(scenarios):
+            sub = df_grp[df_grp["scenario"] == sc_name].reset_index(drop=True)
+            offset = (s_idx - (len(scenarios) - 1) / 2.0) * width
+            b1 = axes[0].bar(
+                x + offset,
+                sub["unique_schedules_out_of_30"],
+                width=width,
+                label=sc_name,
+                color=sc_colors[s_idx % len(sc_colors)],
+            )
+            for b in b1:
+                h = b.get_height()
+                axes[0].text(b.get_x() + b.get_width() / 2, h + 0.5, f"{int(h)}", ha="center", fontsize=8.5)
+
+            b2 = axes[1].bar(
+                x + offset,
+                sub["eff_loss_vs_exact_pct"],
+                width=width,
+                label=sc_name,
+                color=sc_colors[s_idx % len(sc_colors)],
+            )
+            for b in b2:
+                h = b.get_height()
+                axes[1].text(b.get_x() + b.get_width() / 2, h + 0.015, f"{h:.3f}%", ha="center", fontsize=8)
+
+        axes[0].set_xticks(x)
+        axes[0].set_xticklabels(short_labels)
+        axes[0].legend(frameon=True, fontsize=8.5)
+        axes[1].set_xticks(x)
+        axes[1].set_xticklabels(short_labels)
+        axes[1].legend(frameon=True, fontsize=8.5)
+    else:
+        bars1 = axes[0].bar(short_labels, df_grp["unique_schedules_out_of_30"], color=["#64748B", "#0EA5E9", "#F59E0B", "#16A34A"])
+        for b in bars1:
+            h = b.get_height()
+            axes[0].text(b.get_x() + b.get_width() / 2, h + 0.6, f"{int(h)}/30", ha="center", fontsize=9)
+        bars2 = axes[1].bar(short_labels, df_grp["eff_loss_vs_exact_pct"], color=["#64748B", "#0EA5E9", "#F59E0B", "#DC2626"])
+        for b in bars2:
+            h = b.get_height()
+            axes[1].text(b.get_x() + b.get_width() / 2, h + 0.015, f"{h:.3f}%", ha="center", fontsize=9)
+
     axes[0].set_title("(a) Keragaman Jadwal Lintas 30 Shift (Anti-Monotonisitas)")
     axes[0].set_ylabel("Jumlah Jadwal Unik (dari 30 Seed)")
     axes[0].set_ylim(0, 35)
-    axes[0].legend(frameon=True, loc="upper left")
 
-    # Panel B: Rata-rata tugas berotasi per shift vs eksak + anotasi loss = 0.000%
-    b2_a = axes[1].bar(x - w / 2, df_a["mean_tasks_rotated_vs_exact"], width=w, color="#F59E0B", label="Skenario A (10×10 Sintetis)")
-    b2_f = axes[1].bar(x + w / 2, df_f["mean_tasks_rotated_vs_exact"], width=w, color="#DC2626", label="Skenario F (55×12 Riil)")
-    for b in list(b2_a) + list(b2_f):
-        h = b.get_height()
-        axes[1].text(b.get_x() + b.get_width() / 2, h + 0.14, f"{h:.2f}", ha="center", fontsize=8.5)
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(short_labels)
-    axes[1].set_title("(b) Rata-rata Tugas Berotasi per Shift dibanding Eksak")
-    axes[1].set_ylabel("Jumlah Tugas/Operator Berotasi per Shift")
-    axes[1].set_ylim(0, 6.2)
-    axes[1].legend(frameon=True, loc="upper left")
-    axes[1].text(
-        0.27,
-        0.58,
-        "Penurunan efisiensi aktual = 0,000%\n"
-        + r"(Skenario A: solusi alternatif;" + "\n"
-        + r"Skenario F: margin $\Delta^+ \geq 3,22\%$)",
-        transform=axes[1].transAxes,
-        ha="center",
-        va="center",
-        fontsize=8,
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="#FFFBEB", edgecolor="#F59E0B", alpha=0.95),
-    )
+    axes[1].set_title("(b) Pengorbanan Efisiensi Nyata (Suboptimality Cost)")
+    axes[1].set_ylabel("Penurunan Efisiensi Total vs Eksak (%)")
+    axes[1].set_ylim(0, max(df_grp["eff_loss_vs_exact_pct"].max() * 1.35, 0.25))
 
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "fig5_verification_grouping_pert.png")

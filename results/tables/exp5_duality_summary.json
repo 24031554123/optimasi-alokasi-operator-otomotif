@@ -29,7 +29,17 @@
     "satisfies_complementary_slackness": true,
     "satisfies_strong_duality": true
   },
-  "monotonicity_switch_hour_op1_prodA": 9.0,
+  "scenario_f_lp_relaxation_duality": {
+    "primal_objective": 6589.761100000003,
+    "dual_objective": 6589.761099999999,
+    "duality_gap": 4.547473508864641e-12,
+    "max_dual_feasibility_violation": -0.0,
+    "max_complementary_slackness_residual": 1.4210854715202004e-14,
+    "is_dual_feasible": true,
+    "satisfies_complementary_slackness": true,
+    "satisfies_strong_duality": true
+  },
+  "monotonicity_switch_hour_op1_prodA": 10.0,
   "most_sensitive_pair_scenario_a": {
     "operator": "OPERATOR 6",
     "assigned_task": "I",

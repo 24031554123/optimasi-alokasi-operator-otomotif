@@ -9,7 +9,6 @@ terhadap:
 
 from __future__ import annotations
 
-import json
 import time
 from typing import Dict, List
 
@@ -17,7 +16,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from src.config import GLOBAL_SEED, TABLES_DIR
+from src.config import DATA_PROCESSED_DIR, GLOBAL_SEED, TABLES_DIR
 from src.cost_matrix import build_cost_matrix
 from src.data_preprocessing import run_preprocessing_pipeline
 from src.hungarian_scratch import hungarian_solve
@@ -48,8 +47,8 @@ def _solve_scipy(cost_matrix: np.ndarray):
 
 def run_exp1_validation() -> Dict:
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
-    # Pastikan data terproses sudah tersedia
-    run_preprocessing_pipeline()
+    if not (DATA_PROCESSED_DIR / "efficiency_matrix_55x12.csv").exists():
+        run_preprocessing_pipeline()
 
     scenarios = [
         ("Diagonal Validation (Hal. 12)", get_scenario_diagonal_validation(), False, False),
@@ -75,12 +74,19 @@ def run_exp1_validation() -> Dict:
         for op, pr in FIGURE_12_REPORTED_ASSIGNMENT.items()
     )
 
+    fig12_match_label = (
+        "cocok eksak"
+        if np.isclose(res_h_f11.total_cost, fig12_reported_cost, atol=1e-6)
+        else f"selisih {abs(res_h_f11.total_cost - fig12_reported_cost):.6f}"
+    )
+
     summary_rows.append(
         {
             "scenario": "Paper Figure 11 -> Figure 12",
             "shape_real": "10x10",
             "shape_square": "10x10",
             "hungarian_cost": round(res_h_f11.total_cost, 6),
+            "real_assigned_cost": round(res_h_f11.total_cost, 6),
             "scipy_cost": round(cost_s_f11, 6),
             "milp_cost": round(res_m_f11.total_cost, 6),
             "max_abs_diff": round(
@@ -100,7 +106,7 @@ def run_exp1_validation() -> Dict:
             "milp_ms": round(res_m_f11.solve_time_sec * 1000, 3),
             "real_assigned_eff_mean": np.nan,
             "forbidden_assigned": 0,
-            "notes": f"Biaya Figure 12 makalah = {fig12_reported_cost:.4f} (cocok eksak)",
+            "notes": f"Biaya Figure 12 makalah = {fig12_reported_cost:.4f} ({fig12_match_label})",
         }
     )
 
@@ -140,12 +146,9 @@ def run_exp1_validation() -> Dict:
         res_m = solve_assignment_milp(prep.cost_matrix)
 
         # Evaluasi hanya pasangan nyata (bukan dummy)
-        real_pairs = [
-            (r, c)
-            for r, c in res_h.assignments
-            if not prep.is_dummy_row[r] and not prep.is_dummy_col[c]
-        ]
+        real_pairs = prep.real_assignments(res_h.assignments)
         real_effs = [prep.efficiency_after_rules[r, c] for r, c in real_pairs]
+        real_cost = float(sum(prep.cost_matrix[r, c] for r, c in real_pairs))
         forbidden_count = sum(1 for r, c in real_pairs if prep.constraint_square[r, c] == 0)
 
         note = ""
@@ -196,6 +199,7 @@ def run_exp1_validation() -> Dict:
                 "shape_real": f"{prep.n_real_rows}x{prep.n_real_cols}",
                 "shape_square": f"{prep.cost_matrix.shape[0]}x{prep.cost_matrix.shape[1]}",
                 "hungarian_cost": round(res_h.total_cost, 6),
+                "real_assigned_cost": round(real_cost, 6),
                 "scipy_cost": round(cost_s, 6),
                 "milp_cost": round(res_m.total_cost, 6),
                 "max_abs_diff": round(

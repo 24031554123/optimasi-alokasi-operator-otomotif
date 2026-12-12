@@ -98,3 +98,67 @@ def test_paper_diagonal_validation_and_rules():
     # Verifikasi pengelompokan ±1% hal. 9: 96->96, 100->99, 99->99
     grouped = group_similar_efficiencies(np.array([96.0, 100.0, 99.0]))
     assert np.allclose(grouped, [96.0, 99.0, 99.0])
+
+
+def test_rejects_nan_or_inf_and_perturbation_preserves_dummy_zeros():
+    with pytest.raises(ValueError):
+        hungarian_solve(np.array([[1.0, np.nan], [2.0, 3.0]]))
+    with pytest.raises(ValueError):
+        hungarian_solve(np.array([[1.0, np.inf], [2.0, 3.0]]))
+    with pytest.raises(ValueError):
+        build_cost_matrix(np.array([[100.0, np.nan], [90.0, 80.0]]))
+
+    eff_rect = np.full((4, 2), 100.0)
+    prep = build_cost_matrix(eff_rect, use_perturbation=True, seed=42)
+    assert np.allclose(prep.efficiency_after_rules[:, 2:], 0.0)
+
+
+def test_hungarian_small_large_and_negative_cost_scales():
+    # Small scale (1e-10): previously failed with absolute tol=1e-9
+    c_small = np.array([[1e-10, 5e-10], [5e-10, 1e-10]])
+    res_small = hungarian_solve(c_small)
+    assert res_small.assignments == [(0, 0), (1, 1)]
+    assert np.isclose(res_small.total_cost, 2e-10, rtol=1e-9, atol=0.0)
+
+    # Large scale (1e11)
+    rng = np.random.default_rng(99)
+    c_large = rng.uniform(1e10, 1e11, size=(6, 6))
+    res_large = hungarian_solve(c_large)
+    r_ref, c_ref = linear_sum_assignment(c_large)
+    assert np.isclose(res_large.total_cost, float(c_large[r_ref, c_ref].sum()), rtol=1e-9)
+
+    # Negative costs
+    c_neg = np.array([[-10.0, -2.0, -5.0], [-4.0, -9.0, -1.0], [-3.0, -6.0, -8.0]])
+    res_neg = hungarian_solve(c_neg)
+    r_ref, c_ref = linear_sum_assignment(c_neg)
+    assert np.isclose(res_neg.total_cost, float(c_neg[r_ref, c_ref].sum()), atol=1e-9)
+    dual_check = verify_duality_conditions(c_neg, res_neg.assignments, res_neg.dual_u, res_neg.dual_v)
+    assert dual_check["is_dual_feasible"]
+    assert dual_check["satisfies_strong_duality"]
+
+
+def test_hungarian_rectangular_strong_duality():
+    rng = np.random.default_rng(2025)
+    for m, k in [(3, 2), (2, 3), (7, 4), (4, 7)]:
+        for low, high in [(5.0, 50.0), (-20.0, 10.0)]:
+            cost = rng.uniform(low, high, size=(m, k))
+            res = hungarian_solve(cost)
+            r_ref, c_ref = linear_sum_assignment(cost)
+            assert np.isclose(res.total_cost, float(cost[r_ref, c_ref].sum()), atol=1e-7)
+
+            # Dual feasibility: u_i + v_j <= c_ij
+            reduced = cost - res.dual_u[:, None] - res.dual_v[None, :]
+            assert float(np.min(reduced)) >= -1e-7
+            # Strong duality: sum(u[:m]) + sum(v[:k]) == total_cost
+            assert np.isclose(float(res.dual_u.sum() + res.dual_v.sum()), res.total_cost, atol=1e-7)
+            # Complementary slackness for unassigned real rows/cols
+            assigned_rows = {r for r, _ in res.assignments}
+            assigned_cols = {c for _, c in res.assignments}
+            if m > k:
+                for r in range(m):
+                    if r not in assigned_rows:
+                        assert np.isclose(res.dual_u[r], 0.0, atol=1e-7)
+            else:
+                for c in range(k):
+                    if c not in assigned_cols:
+                        assert np.isclose(res.dual_v[c], 0.0, atol=1e-7)

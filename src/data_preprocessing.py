@@ -59,9 +59,12 @@ def clean_booking_data(
     df = df_raw.copy()
     mask_count_null = df["COUNT"].isna()
     mask_count_nonpos = (~mask_count_null) & (df["COUNT"] <= 0)
-    mask_time_nonpos = df["NE_TIME_SEC"] <= 0
+    mask_time_nonpos = df["NE_TIME_SEC"].isna() | (df["NE_TIME_SEC"] <= 0)
+    mask_cycle_invalid = df["CYCLE"].isna() | (df["CYCLE"] <= 0)
 
-    df_valid_basic = df[~(mask_count_null | mask_count_nonpos | mask_time_nonpos)].copy()
+    df_valid_basic = df[
+        ~(mask_count_null | mask_count_nonpos | mask_time_nonpos | mask_cycle_invalid)
+    ].copy()
     df_valid_basic["NORM_TIME_SEC"] = df_valid_basic["COUNT"] * df_valid_basic["CYCLE"]
     df_valid_basic["EFFICIENCY_PCT"] = (
         df_valid_basic["NORM_TIME_SEC"] / df_valid_basic["NE_TIME_SEC"]
@@ -78,19 +81,33 @@ def clean_booking_data(
     df_clean = df_valid_basic[~(mask_time_outlier | mask_eff_outlier)].copy()
 
     # Pastikan tidak ada operator/produk yang kehilangan seluruh catatan karena filter outlier
-    dropped_ops = set(all_operators) - set(df_clean["OP_ID"].astype(int).unique())
-    dropped_prods = set(all_products) - set(df_clean["PRODUCT_NUMBER"].astype(str).unique())
+    dropped_ops = set(all_operators) - set(df_clean["OP_ID"].dropna().astype(int).unique())
+    dropped_prods = set(all_products) - set(df_clean["PRODUCT_NUMBER"].dropna().astype(str).unique())
+
+    if len(df_clean) > 0:
+        eff_s = df_clean["EFFICIENCY_PCT"]
+        std_val = eff_s.std()
+        clean_eff_stats = {
+            "mean": round(float(eff_s.mean()), 2),
+            "median": round(float(eff_s.median()), 2),
+            "std": round(float(std_val), 2) if pd.notna(std_val) else 0.0,
+            "min": round(float(eff_s.min()), 2),
+            "max": round(float(eff_s.max()), 2),
+        }
+    else:
+        clean_eff_stats = {"mean": None, "median": None, "std": None, "min": None, "max": None}
 
     summary = {
         "n_raw_rows": int(n_raw),
         "n_count_missing": int(mask_count_null.sum()),
         "n_count_nonpositive": int(mask_count_nonpos.sum()),
         "n_time_nonpositive": int(mask_time_nonpos.sum()),
+        "n_cycle_invalid": int(mask_cycle_invalid.sum()),
         "n_after_basic_filter": int(len(df_valid_basic)),
         "n_time_outliers": int(mask_time_outlier.sum()),
         "n_efficiency_outliers": int(mask_eff_outlier.sum()),
         "n_clean_rows": int(len(df_clean)),
-        "retention_rate_pct": round(len(df_clean) / n_raw * 100.0, 2),
+        "retention_rate_pct": round(len(df_clean) / n_raw * 100.0, 2) if n_raw > 0 else 0.0,
         "n_unique_operators_raw": len(all_operators),
         "n_unique_products_raw": len(all_products),
         "n_unique_operators_clean": int(df_clean["OP_ID"].nunique()),
@@ -99,13 +116,7 @@ def clean_booking_data(
         "products_without_clean_records": sorted(list(dropped_prods)),
         "efficiency_bounds_pct": [min_eff, max_eff],
         "booking_seconds_bounds": [min_sec, max_sec],
-        "clean_efficiency_stats": {
-            "mean": round(float(df_clean["EFFICIENCY_PCT"].mean()), 2),
-            "median": round(float(df_clean["EFFICIENCY_PCT"].median()), 2),
-            "std": round(float(df_clean["EFFICIENCY_PCT"].std()), 2),
-            "min": round(float(df_clean["EFFICIENCY_PCT"].min()), 2),
-            "max": round(float(df_clean["EFFICIENCY_PCT"].max()), 2),
-        },
+        "clean_efficiency_stats": clean_eff_stats,
     }
     return df_clean, summary
 
@@ -133,8 +144,6 @@ def build_matrices(
         .agg(
             total_norm_sec=("NORM_TIME_SEC", "sum"),
             total_actual_sec=("NE_TIME_SEC", "sum"),
-            n_bookings=("ID", "count"),
-            total_count=("COUNT", "sum"),
         )
     )
     agg["WEIGHTED_EFF_PCT"] = (agg["total_norm_sec"] / agg["total_actual_sec"]) * 100.0
@@ -146,10 +155,13 @@ def build_matrices(
     constraint_mat = eff_observed.notna().astype(int)
     eff_filled = eff_observed.fillna(default_efficiency)
 
-    # Estimasi jam monotonisitas dari 48 jam terakhir dalam rentang dataset
+    # shortcut: 48h window sum as proxy for consecutive hours, upgrade if shift-sequence logs exist
     max_dt = df_clean["BOOKING_END_DT"].max()
-    recent_cutoff = max_dt - pd.Timedelta(hours=48)
-    recent_df = df_clean[df_clean["BOOKING_START_DT"] >= recent_cutoff]
+    if pd.isna(max_dt):
+        recent_df = df_clean.iloc[0:0]
+    else:
+        recent_cutoff = max_dt - np.timedelta64(48, "h")
+        recent_df = df_clean[df_clean["BOOKING_START_DT"] >= recent_cutoff]
 
     recent_hours = (
         recent_df.groupby(["OP_ID", "PRODUCT_NUMBER"], as_index=False)["NE_TIME_SEC"]
@@ -188,7 +200,9 @@ def run_preprocessing_pipeline(
     n_total_cells = int(constraint_mat.size)
     summary["matrix_shape"] = [int(eff_filled.shape[0]), int(eff_filled.shape[1])]
     summary["qualified_pairs_count"] = n_qualified
-    summary["matrix_density_pct"] = round(n_qualified / n_total_cells * 100.0, 2)
+    summary["matrix_density_pct"] = (
+        round(n_qualified / n_total_cells * 100.0, 2) if n_total_cells > 0 else 0.0
+    )
     summary["operators_per_product"] = {
         col: int(constraint_mat[col].sum()) for col in constraint_mat.columns
     }

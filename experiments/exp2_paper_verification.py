@@ -72,11 +72,7 @@ def _verify_penalty_vs_hard_constraints() -> pd.DataFrame:
     # Untuk MILP hard constraint pada matriks persegi panjang 55x12 asli (tanpa dummy):
     c_f_rect = np.max(sc_f["efficiency"]) - sc_f["efficiency"]
     res_m_hard_f = solve_assignment_milp(c_f_rect, sc_f["constraint"], hard_constraints=True)
-    real_pairs_f = [
-        (r, c)
-        for r, c in res_h_f.assignments
-        if not prep_f.is_dummy_row[r] and not prep_f.is_dummy_col[c]
-    ]
+    real_pairs_f = prep_f.real_assignments(res_h_f.assignments)
     rows.append(
         {
             "test_case": "Scenario F (Data Riil 55x12, kompetensi empiris)",
@@ -150,11 +146,7 @@ def _verify_penalty_vs_hard_constraints() -> pd.DataFrame:
     prep_f2 = build_cost_matrix(sc_f2["efficiency"], cons_f_absent)
     res_h_f2 = hungarian_solve(prep_f2.cost_matrix)
     res_m_f2 = solve_assignment_milp(c_f2_rect, cons_f_absent, hard_constraints=True)
-    real_pairs_f2 = [
-        (r, c)
-        for r, c in res_h_f2.assignments
-        if not prep_f2.is_dummy_row[r] and not prep_f2.is_dummy_col[c]
-    ]
+    real_pairs_f2 = prep_f2.real_assignments(res_h_f2.assignments)
     rows.append(
         {
             "test_case": "Infeasible 3 (Data Riil 55x12: Op tunggal ATY0048 absen)",
@@ -176,27 +168,13 @@ def _verify_penalty_vs_hard_constraints() -> pd.DataFrame:
 
 
 def _verify_grouping_and_perturbation() -> pd.DataFrame:
-    """Mengukur efek pengelompokan ±1% & perturbasi acak U(-0.5, 0.5) pada 30 seed.
-
-    Membandingkan Skenario A (10x10 sintetis, banyak ikatan/degenerasi) dengan
-    Skenario F (55x12 data industri riil, efisiensi kontinu).
+    """Mengukur efek pengelompokan ±1% & perturbasi acak U(-0.5, 0.5) pada 30 seed
+    untuk Skenario A (10x10) dan Skenario F (data industri riil 55x12).
     """
     sc_f = get_scenario_f_real_data()
     datasets = [
-        {
-            "dataset": "Scenario A (10x10)",
-            "efficiency": FIGURE_10_EFFICIENCY.copy(),
-            "constraint": None,
-            "n_real_rows": 10,
-            "n_real_cols": 10,
-        },
-        {
-            "dataset": "Scenario F (55x12 Riil)",
-            "efficiency": sc_f["efficiency"].copy(),
-            "constraint": sc_f["constraint"].copy(),
-            "n_real_rows": 55,
-            "n_real_cols": 12,
-        },
+        ("Scenario A (10x10)", FIGURE_10_EFFICIENCY.copy(), None),
+        ("Scenario F (55x12)", sc_f["efficiency"].copy(), sc_f["constraint"].copy()),
     ]
 
     configs = [
@@ -207,46 +185,39 @@ def _verify_grouping_and_perturbation() -> pd.DataFrame:
     ]
 
     rows: List[Dict] = []
-    for ds in datasets:
-        eff_base = ds["efficiency"]
-        cons_base = ds["constraint"]
-        n_r, n_c = ds["n_real_rows"], ds["n_real_cols"]
-
+    for scenario_label, eff_base, cons_base in datasets:
         prep_exact = build_cost_matrix(
-            eff_base, constraint=cons_base, use_grouping=False, use_perturbation=False
+            eff_base, cons_base, use_grouping=False, use_perturbation=False
         )
         res_exact = hungarian_solve(prep_exact.cost_matrix)
-        exact_real_pairs = sorted(
-            [(r, c) for r, c in res_exact.assignments if r < n_r and c < n_c],
-            key=lambda x: x[1],
+        exact_pairs = sorted(
+            prep_exact.real_assignments(res_exact.assignments), key=lambda x: x[1]
         )
-        exact_total_eff = float(sum(eff_base[r, c] for r, c in exact_real_pairs))
-        exact_map = {c: r for r, c in exact_real_pairs}
+        exact_total_eff = float(sum(eff_base[r, c] for r, c in exact_pairs))
+        exact_tuple = tuple(exact_pairs)
 
         for name, use_grp, use_pert in configs:
             effs = []
             solutions = []
-            changed_ops_counts = []
+            changed_counts = []
             for seed in BENCHMARK_SEEDS:
                 prep = build_cost_matrix(
                     eff_base,
-                    constraint=cons_base,
+                    cons_base,
                     use_grouping=use_grp,
                     use_perturbation=use_pert,
                     seed=seed,
                 )
                 res = hungarian_solve(prep.cost_matrix)
                 real_pairs = sorted(
-                    [(r, c) for r, c in res.assignments if r < n_r and c < n_c],
-                    key=lambda x: x[1],
+                    prep.real_assignments(res.assignments), key=lambda x: x[1]
                 )
                 true_eff = float(sum(eff_base[r, c] for r, c in real_pairs))
                 effs.append(true_eff)
                 sol_tuple = tuple(real_pairs)
                 solutions.append(sol_tuple)
-                cur_map = {c: r for r, c in real_pairs}
-                changed = sum(1 for c_idx in range(n_c) if cur_map[c_idx] != exact_map[c_idx])
-                changed_ops_counts.append(changed)
+                changed = sum(1 for a, b in zip(exact_tuple, sol_tuple) if a != b)
+                changed_counts.append(changed)
 
             unique_sols = len(set(solutions))
             mean_eff = float(np.mean(effs))
@@ -254,26 +225,28 @@ def _verify_grouping_and_perturbation() -> pd.DataFrame:
             eff_loss_abs = exact_total_eff - mean_eff
             eff_loss_pct = (eff_loss_abs / exact_total_eff) * 100.0
 
-            # Rata-rata jumlah operator berbeda yang terpilih per produk (atau produk per operator)
-            distinct_per_col = [
-                len({dict((c_idx, r_idx) for r_idx, c_idx in sol)[c_idx] for sol in solutions})
-                for c_idx in range(n_c)
+            # Rata-rata variasi penugasan per produk (kolom) sepanjang 30 shift
+            n_cols = eff_base.shape[1]
+            distinct_per_slot = [
+                len({r for sol in solutions for r, c in sol if c == col_j})
+                for col_j in range(n_cols)
             ]
 
             rows.append(
                 {
-                    "dataset": ds["dataset"],
+                    "scenario": scenario_label,
                     "mode": name,
                     "n_seeds": len(BENCHMARK_SEEDS),
-                    "exact_total_eff": round(exact_total_eff, 3),
                     "true_total_eff_mean": round(mean_eff, 3),
                     "true_total_eff_std": round(std_eff, 3),
                     "true_total_eff_min": round(float(np.min(effs)), 3),
-                    "eff_loss_vs_exact_abs": round(eff_loss_abs, 3),
-                    "eff_loss_vs_exact_pct": round(eff_loss_pct, 4),
+                    "eff_loss_vs_exact_abs": round(eff_loss_abs, 3) + 0.0,
+                    "eff_loss_vs_exact_pct": round(eff_loss_pct, 4) + 0.0,
                     "unique_schedules_out_of_30": int(unique_sols),
-                    "mean_tasks_rotated_vs_exact": round(float(np.mean(changed_ops_counts)), 2),
-                    "mean_distinct_assignments_per_task": round(float(np.mean(distinct_per_col)), 2),
+                    "mean_operators_rotated_vs_exact": round(float(np.mean(changed_counts)), 2),
+                    "mean_distinct_products_per_operator": round(
+                        float(np.mean(distinct_per_slot)), 2
+                    ),
                 }
             )
 

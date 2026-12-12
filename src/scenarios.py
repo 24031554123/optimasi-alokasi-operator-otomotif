@@ -136,9 +136,14 @@ def get_scenario_e(exclude_op1_prod_e: bool = True) -> Dict:
     cons = np.ones((10, 10), dtype=int)
     if exclude_op1_prod_e:
         cons[0, 4] = 0  # Larang OPERATOR 1 mengerjakan PRODUCT E
+    desc_suffix = (
+        "dengan kendala larangan Op1-E"
+        if exclude_op1_prod_e
+        else "tanpa kendala larangan Op1-E (sebelum pembatasan)"
+    )
     return {
         "name": "Scenario E" + (" (with restriction)" if exclude_op1_prod_e else " (before restriction)"),
-        "description": "10x10, monotonisitas, Op1-E=120%, dengan kendala larangan Op1-E",
+        "description": f"10x10, monotonisitas, Op1-E=120%, {desc_suffix}",
         "efficiency": eff,
         "constraint": cons,
         "hours_worked": hours,

@@ -31,6 +31,12 @@ from src.hungarian_scratch import hungarian_solve
 from src.milp_model import solve_assignment_milp
 
 
+def _relative_gap_pct(cost: float, opt: float) -> float:
+    if abs(opt) <= 1e-12:
+        return 0.0 if abs(cost) <= 1e-12 else float("inf")
+    return (cost - opt) / opt * 100.0
+
+
 def _generate_industrial_like_matrix(n: int, seed: int) -> np.ndarray:
     """Membangkitkan matriks efisiensi realistis n x n berbasis distribusi data pabrik.
 
@@ -55,8 +61,14 @@ def run_exp4_benchmark(
     raw_records: List[Dict] = []
     summary_records: List[Dict] = []
 
+    best_cfg_path = TABLES_DIR / "exp3_best_ga_config.json"
+    ga_mut_rate = 0.15
+    if best_cfg_path.exists():
+        with open(best_cfg_path, encoding="utf-8") as f:
+            ga_mut_rate = float(json.load(f).get("mutation_rate", 0.15))
+
     for n in scales:
-        # Anggaran generasi GA diskalakan wajar namun tetap praktis (< 1 detik/run)
+        # Anggaran evaluasi GA dibuat tetap (pop=100, gen=200) untuk perbandingan runtime praktis (< 1 detik/run)
         ga_pop = 100
         ga_gens = 200
 
@@ -94,16 +106,14 @@ def run_exp4_benchmark(
                 pop_size=ga_pop,
                 generations=ga_gens,
                 crossover_rate=0.85,
-                mutation_rate=0.20,
+                mutation_rate=ga_mut_rate,
                 crossover_type="ox",
                 tournament_size=3,
                 elitism_count=2,
                 repair_forbidden=False,
                 seed=sd,
             )
-            gap_ox = (
-                (res_ox.best_cost - res_h.total_cost) / max(res_h.total_cost, 1e-9) * 100.0
-            )
+            gap_ox = _relative_gap_pct(res_ox.best_cost, res_h.total_cost)
             ga_ox_gaps.append(gap_ox)
             ga_ox_times.append(res_ox.solve_time_sec * 1000.0)
 
@@ -113,16 +123,14 @@ def run_exp4_benchmark(
                 pop_size=ga_pop,
                 generations=ga_gens,
                 crossover_rate=0.85,
-                mutation_rate=0.20,
+                mutation_rate=ga_mut_rate,
                 crossover_type="pmx",
                 tournament_size=3,
                 elitism_count=2,
                 repair_forbidden=False,
                 seed=sd,
             )
-            gap_pmx = (
-                (res_pmx.best_cost - res_h.total_cost) / max(res_h.total_cost, 1e-9) * 100.0
-            )
+            gap_pmx = _relative_gap_pct(res_pmx.best_cost, res_h.total_cost)
             ga_pmx_gaps.append(gap_pmx)
             ga_pmx_times.append(res_pmx.solve_time_sec * 1000.0)
 
@@ -152,7 +160,13 @@ def run_exp4_benchmark(
             if np.any(ox_arr > 1e-9)
             else 1.0
         )
-        # (b) Perbandingan berpasangan GA-OX vs GA-PMX
+        # (b) Apakah gap GA-PMX > 0 secara signifikan terhadap Hungarian?
+        p_pmx_vs_hung = (
+            float(wilcoxon(pmx_arr, alternative="greater").pvalue)
+            if np.any(pmx_arr > 1e-9)
+            else 1.0
+        )
+        # (c) Perbandingan berpasangan GA-OX vs GA-PMX
         diff_ox_pmx = ox_arr - pmx_arr
         p_ox_vs_pmx = (
             float(wilcoxon(diff_ox_pmx, alternative="two-sided").pvalue)
@@ -164,6 +178,7 @@ def run_exp4_benchmark(
             {
                 "n": n,
                 "n_seeds": len(seeds),
+                "milp_n_seeds": len(m_times),
                 "max_exact_diff": round(max_exact_diff, 9),
                 "hungarian_ms_mean": round(float(np.mean(h_times)), 3),
                 "hungarian_ms_std": round(float(np.std(h_times)), 3),
@@ -178,6 +193,7 @@ def run_exp4_benchmark(
                 "ga_pmx_gap_std_pct": round(float(np.std(pmx_arr)), 3),
                 "ga_pmx_ms_mean": round(float(np.mean(ga_pmx_times)), 2),
                 "wilcoxon_p_ox_vs_hung": float(f"{p_ox_vs_hung:.3e}"),
+                "wilcoxon_p_pmx_vs_hung": float(f"{p_pmx_vs_hung:.3e}"),
                 "wilcoxon_p_ox_vs_pmx": float(f"{p_ox_vs_pmx:.3e}"),
             }
         )

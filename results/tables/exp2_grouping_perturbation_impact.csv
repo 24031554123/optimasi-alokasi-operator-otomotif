@@ -1,9 +1,9 @@
-dataset,mode,n_seeds,exact_total_eff,true_total_eff_mean,true_total_eff_std,true_total_eff_min,eff_loss_vs_exact_abs,eff_loss_vs_exact_pct,unique_schedules_out_of_30,mean_tasks_rotated_vs_exact,mean_distinct_assignments_per_task
-Scenario A (10x10),"Baseline (Eksak, tanpa grouping/perturbasi)",30,973.0,973.0,0.0,973.0,0.0,0.0,1,0.0,1.0
-Scenario A (10x10),Grouping ±1% saja (floor(H/3)*3),30,973.0,973.0,0.0,973.0,0.0,0.0,1,0.0,1.0
-Scenario A (10x10),"Perturbasi U(-0.5, 0.5) saja",30,973.0,973.0,0.0,973.0,0.0,0.0,17,4.27,2.2
-Scenario A (10x10),"Grouping ±1% + Perturbasi U(-0.5, 0.5) [Makalah]",30,973.0,973.0,0.0,973.0,0.0,0.0,17,4.27,2.2
-Scenario F (55x12 Riil),"Baseline (Eksak, tanpa grouping/perturbasi)",30,1340.282,1340.282,0.0,1340.282,-0.0,-0.0,1,0.0,1.0
-Scenario F (55x12 Riil),Grouping ±1% saja (floor(H/3)*3),30,1340.282,1340.282,0.0,1340.282,-0.0,-0.0,1,0.0,1.0
-Scenario F (55x12 Riil),"Perturbasi U(-0.5, 0.5) saja",30,1340.282,1340.282,0.0,1340.282,-0.0,-0.0,1,0.0,1.0
-Scenario F (55x12 Riil),"Grouping ±1% + Perturbasi U(-0.5, 0.5) [Makalah]",30,1340.282,1340.282,0.0,1340.282,-0.0,-0.0,1,0.0,1.0
+scenario,mode,n_seeds,true_total_eff_mean,true_total_eff_std,true_total_eff_min,eff_loss_vs_exact_abs,eff_loss_vs_exact_pct,unique_schedules_out_of_30,mean_operators_rotated_vs_exact,mean_distinct_products_per_operator
+Scenario A (10x10),"Baseline (Eksak, tanpa grouping/perturbasi)",30,973.0,0.0,973.0,0.0,0.0,1,0.0,1.0
+Scenario A (10x10),Grouping ±1% saja (floor(H/3)*3),30,973.0,0.0,973.0,0.0,0.0,1,0.0,1.0
+Scenario A (10x10),"Perturbasi U(-0.5, 0.5) saja",30,973.0,0.0,973.0,0.0,0.0,17,4.27,2.2
+Scenario A (10x10),"Grouping ±1% + Perturbasi U(-0.5, 0.5) [Makalah]",30,973.0,0.0,973.0,0.0,0.0,17,4.27,2.2
+Scenario F (55x12),"Baseline (Eksak, tanpa grouping/perturbasi)",30,1340.282,0.0,1340.282,0.0,0.0,1,0.0,1.0
+Scenario F (55x12),Grouping ±1% saja (floor(H/3)*3),30,1340.282,0.0,1340.282,0.0,0.0,1,0.0,1.0
+Scenario F (55x12),"Perturbasi U(-0.5, 0.5) saja",30,1340.282,0.0,1340.282,0.0,0.0,1,0.0,1.0
+Scenario F (55x12),"Grouping ±1% + Perturbasi U(-0.5, 0.5) [Makalah]",30,1340.282,0.0,1340.282,0.0,0.0,1,0.0,1.0

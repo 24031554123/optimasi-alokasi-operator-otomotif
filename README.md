@@ -21,18 +21,18 @@ Proyek ini merupakan **replikasi dan verifikasi komputasional** atas artikel ilm
 
 3. **Verifikasi Kritis Aturan Makalah**:
    - **Penalti 10.000 vs Kendala Keras MILP**: Pada 3 skenario tak layak (*infeasible*, termasuk absennya operator tunggal `ATY0048`), metode penalti 10.000 pada Hungarian tetap mengembalikan status *Optimal* secara diam-diam dengan 1 pelanggaran regulasi (`cost > 10.000`), sedangkan MILP berkendala keras melaporkan **`Infeasible`** secara eksplisit.
-   - **Pengelompokan ±1% & Perturbasi Acak $U(-0.5, 0.5)$ (30 Seed)**: Meningkatkan keragaman jadwal pada Skenario A dari **1/30** menjadi **17/30 jadwal unik** (rata-rata 4,27 operator berotasi per shift) dengan degradasi efisiensi nyata **0,000%** akibat keberadaan solusi optimum alternatif (degenerasi).
-   - **Monotonisitas**: Penurunan efisiensi 110% → 82% setelah 16 jam (Skenario D) memindahkan Operator 1 dari Produk A ke Produk J; titik ambang pergeseran (*switching threshold*) tepat pada **9,0 jam**.
+   - **Pengelompokan ±1% & Perturbasi Acak $U(-0.5, 0.5)$ (30 Seed)**: Meningkatkan keragaman jadwal pada Skenario A dari **1/30** menjadi **17/30 jadwal unik** (rata-rata 4,27 operator berotasi per shift) dengan degradasi efisiensi nyata **0,000%** akibat keberadaan solusi optimum alternatif (degenerasi); pada data riil Skenario F (55 × 12), seluruh 30 seed tetap stabil pada **1/30 jadwal unik** (degradasi **0,000%**) karena margin sensitivitas minimum ($\Delta^+ = 3{,}22$) melampaui amplitudo perturbasi.
+   - **Monotonisitas**: Penurunan efisiensi 110% → 82% setelah 16 jam (Skenario D) memindahkan Operator 1 dari Produk A ke Produk J; titik ambang pergeseran (*switching threshold*) tepat pada **10,0 jam**.
    - **Audit Minor Makalah**: Ditemukan salah cetak pada Figure 14 hal. 13 sel `(OPERATOR 10', A)` tertulis `11.1` (seharusnya $\approx 111.1$), serta klarifikasi tanda $\le 1$ pada Persamaan (2) hal. 10 yang berlaku untuk matriks persegi panjang sebelum *padding*.
 
 4. **Perbandingan Hungarian vs Algoritma Genetika (Skala $n = 10\text{--}80$, 30 Seed)**:
-   - Pada *Assignment Problem*, operator **PMX** unggul sangat signifikan secara statistik dibanding **OX** ($p = 1{,}86 \times 10^{-9}$ untuk seluruh $n \ge 20$, uji Wilcoxon) karena PMX mempertahankan **posisi absolut** gen $\pi[i]=j$.
-   - Pada data riil *sparse* 55 × 12, GA penalti murni gagal memenuhi kendala (hanya 1/5 run bebas pelanggaran), sedangkan **GA + Swap Repair** mencapai **0 pelanggaran di 5/5 run** dengan gap hanya **0,43%**.
-   - Pada skala tenaga kerja industri ($n = 50\text{--}80$), metode eksak Hungarian tetap jauh lebih unggul baik dari sisi akurasi (**0,00% gap**) maupun waktu komputasi (**24,1–60,5 ms** di Python *from scratch* dan **0,35–0,71 ms** di SciPy, dibanding GA **544–1.057 ms** dengan gap 152%–706% pada anggaran 200 generasi).
+   - Pada *Assignment Problem*, operator **PMX** unggul signifikan secara statistik dibanding **OX** ($p < 0{,}02$ untuk seluruh $n \ge 20$ dan $p = 1{,}86 \times 10^{-9}$ untuk $n \ge 50$, uji Wilcoxon) karena PMX mempertahankan **posisi absolut** gen $\pi[i]=j$.
+   - Pada data riil *sparse* 55 × 12, GA penalti murni mencapai 5/5 run bebas pelanggaran dengan gap rata-rata **8,93%**, sedangkan **GA + Swap Repair** mencapai solusi eksak optimal (**0,00% gap**, **0 pelanggaran di 5/5 run**).
+   - Pada skala tenaga kerja industri ($n = 50\text{--}80$), metode eksak Hungarian tetap jauh lebih unggul baik dari sisi akurasi (**0,00% gap**) maupun waktu komputasi (**8,5–14,3 ms** di Python *from scratch* dan **0,10–0,21 ms** di SciPy, dibanding GA PMX **243–308 ms** dengan gap 137,6%–646,1% pada anggaran 200 generasi; $p = 9{,}31 \times 10^{-10}$).
 
 5. **Dualitas Kuat & Analisis Sensitivitas**:
-   - Potensial dual $(u_i, v_j)$ dari Hungarian *from scratch* dan Relaksasi LP PuLP memenuhi *Dual Feasibility*, *Complementary Slackness*, dan *Strong Duality* dengan gap $\le 10^{-12}$.
-   - Pada data riil 55 × 12, pasangan paling sensitif adalah Operator `11114 → C` ($\Delta^+ = 3{,}22$) dan paling kritis adalah Operator `10732 → ATY0048` ($\Delta^+ = 9.904{,}05$).
+   - Potensial dual $(u_i, v_j)$ dari Hungarian *from scratch* dan Relaksasi LP PuLP pada Skenario A dan F memenuhi *Dual Feasibility*, *Complementary Slackness*, dan *Strong Duality* dengan gap $\le 5 \times 10^{-12}$.
+   - Pada data riil 55 × 12, pasangan paling sensitif adalah Operator `11114 → C` ($\Delta^+ = 3{,}22$) dan paling kritis adalah Operator `10732 → ATY0048` ($\Delta^+ = \infty$, *single point of failure* tanpa operator pengganti layak).
 
 ---
 
@@ -75,7 +75,7 @@ optimasi-alokasi-operator-otomotif/
 │   └── eksplorasi_dan_eksperimen.ipynb    # Notebook mandiri & reproducible
 └── results/
     ├── tables/                            # Seluruh tabel CSV & ringkasan JSON
-    └── figures/                           # 7 grafik PNG (300 DPI) untuk Laporan & Salindia
+    └── figures/                           # 6 grafik PNG (300 DPI) untuk Laporan & Salindia
 ```
 
 ---
@@ -89,7 +89,7 @@ pip install -r requirements.txt
 ```
 *(Catatan: `pulp>=2.9,<4.0` dipin agar solver CBC terbundel otomatis tanpa instalasi biner eksternal.)*
 
-### 2. Menjalankan Unit Test (17 Tes)
+### 2. Menjalankan Unit Test (28 Tes)
 ```bash
 pytest -v
 ```
@@ -98,7 +98,7 @@ pytest -v
 ```bash
 python run_all.py
 ```
-Seluruh tabel hasil tersimpan di `results/tables/` dan 7 grafik 300 DPI tersimpan di `results/figures/`.
+Seluruh tabel hasil tersimpan di `results/tables/` dan 6 grafik 300 DPI tersimpan di `results/figures/`.
 
 ### 4. Menjalankan Dasbor Interaktif Streamlit (Untuk Demonstrasi Presentasi)
 ```bash

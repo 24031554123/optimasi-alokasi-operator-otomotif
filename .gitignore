@@ -8,5 +8,3 @@ venv/
 *.log
 .DS_Store
 Thumbs.db
-report/
-_browser_tmp/

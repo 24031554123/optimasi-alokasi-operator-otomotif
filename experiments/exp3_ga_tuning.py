@@ -5,7 +5,7 @@ Skenario F (55x12 data industri riil):
 - Ukuran populasi: [50, 100, 150]
 - Laju mutasi: [0.05, 0.15, 0.30]
 - Operator crossover: ['ox', 'pmx']
-- Generasi: 300 (mencatat seluruh lintasan konvergensi generasi 0..300)
+- Generasi: 250 generasi untuk 10x10 dan 200 generasi untuk 55x12 (mencatat seluruh lintasan konvergensi).
 - Perbandingan efek repair_forbidden (True vs False) pada data riil sparse 55x12.
 """
 
@@ -91,7 +91,8 @@ def run_exp3_ga_tuning() -> Dict:
     )
     df_grid.to_csv(TABLES_DIR / "exp3_ga_tuning_grid.csv", index=False)
 
-    # Simpan kurva konvergensi rata-rata untuk konfigurasi kunci (untuk visualisasi)
+    # Simpan kurva konvergensi rata-rata untuk konfigurasi kunci (termasuk pemenang grid)
+    best_key = str(df_grid.iloc[0]["config"])
     selected_keys = [
         "OX_pop50_mut0.15",
         "OX_pop100_mut0.15",
@@ -100,6 +101,8 @@ def run_exp3_ga_tuning() -> Dict:
         "OX_pop150_mut0.3",
         "PMX_pop150_mut0.15",
     ]
+    if best_key not in selected_keys:
+        selected_keys.insert(0, best_key)
     df_conv = pd.DataFrame({"generation": list(range(n_gens + 1))})
     for k in selected_keys:
         if k in best_curves:
@@ -110,16 +113,9 @@ def run_exp3_ga_tuning() -> Dict:
     # 2. Uji efek repair_forbidden pada Data Industri Riil 55x12 (Skenario F)
     sc_f = get_scenario_f_real_data()
     prep_f = build_cost_matrix(sc_f["efficiency"], sc_f["constraint"])
-    opt_f = hungarian_solve(prep_f.cost_matrix).total_cost
-
-    # Untuk GA pada 55x12 (lebih efisien bekerja langsung pada cost persegi 55x55 atau
-    # cost persegi panjang 55x12 — GA kita otomatis mem-pad ke 55x55 dan evaluasi biaya nyata 12 produk!)
-    real_opt_pairs = [
-        (r, c)
-        for r, c in hungarian_solve(prep_f.cost_matrix).assignments
-        if not prep_f.is_dummy_row[r] and not prep_f.is_dummy_col[c]
-    ]
-    c_f_real = prep_f.cost_matrix[:55, :12]
+    res_f_opt = hungarian_solve(prep_f.cost_matrix)
+    real_opt_pairs = prep_f.real_assignments(res_f_opt.assignments)
+    c_f_real = prep_f.cost_matrix[: prep_f.n_real_rows, : prep_f.n_real_cols]
     opt_f_real_cost = float(sum(c_f_real[r, c] for r, c in real_opt_pairs))
 
     repair_rows = []

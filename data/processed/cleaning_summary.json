@@ -3,6 +3,7 @@
   "n_count_missing": 1,
   "n_count_nonpositive": 11,
   "n_time_nonpositive": 1,
+  "n_cycle_invalid": 0,
   "n_after_basic_filter": 2072,
   "n_time_outliers": 0,
   "n_efficiency_outliers": 41,

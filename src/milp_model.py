@@ -59,7 +59,13 @@ def solve_assignment_milp(
     """
     t0 = time.perf_counter()
     c = np.asarray(cost_matrix, dtype=float).copy()
+    if c.ndim != 2:
+        raise ValueError("cost_matrix harus berbentuk matriks 2 dimensi.")
     m, k = c.shape
+    if m == 0 or k == 0:
+        raise ValueError("cost_matrix tidak boleh kosong.")
+    if not np.isfinite(c).all():
+        raise ValueError("cost_matrix mengandung NaN atau Inf.")
 
     if constraint_matrix is not None:
         r = np.asarray(constraint_matrix, dtype=int)
@@ -148,6 +154,10 @@ def solve_assignment_lp_duals(cost_matrix: np.ndarray) -> MILPResult:
     if c.ndim != 2 or c.shape[0] != c.shape[1]:
         raise ValueError("solve_assignment_lp_duals memerlukan matriks biaya persegi n x n.")
     n = c.shape[0]
+    if n == 0:
+        raise ValueError("cost_matrix tidak boleh kosong.")
+    if not np.isfinite(c).all():
+        raise ValueError("cost_matrix mengandung NaN atau Inf.")
 
     prob = pulp.LpProblem("Assignment_LP_Relaxation", pulp.LpMinimize)
     # Tanpa upBound=1.0 karena sum_j x_ij = 1 & x_ij >= 0 sudah menjamin x_ij <= 1,
@@ -182,8 +192,12 @@ def solve_assignment_lp_duals(cost_matrix: np.ndarray) -> MILPResult:
         [(i, j) for (i, j), var in x.items() if var.value() is not None and var.value() > 0.5]
     )
     total_cost = float(sum(c[i, j] for i, j in assignments))
-    u = np.array([float(prob.constraints[f"Row_{i}"].pi) for i in range(n)], dtype=float)
-    v = np.array([float(prob.constraints[f"Col_{j}"].pi) for j in range(n)], dtype=float)
+    u_raw = [prob.constraints[f"Row_{i}"].pi for i in range(n)]
+    v_raw = [prob.constraints[f"Col_{j}"].pi for j in range(n)]
+    if any(val is None for val in u_raw) or any(val is None for val in v_raw):
+        raise RuntimeError("Solver LP tidak mengembalikan nilai dual (pi is None).")
+    u = np.array([float(val) for val in u_raw], dtype=float)
+    v = np.array([float(val) for val in v_raw], dtype=float)
 
     return MILPResult(
         status=status_str,

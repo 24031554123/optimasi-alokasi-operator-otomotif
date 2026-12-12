@@ -49,18 +49,15 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import json
-import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from IPython.display import display, Image
 
-from src.config import GLOBAL_SEED, DATA_PROCESSED_DIR, TABLES_DIR, FIGURES_DIR
+from src.config import GLOBAL_SEED, TABLES_DIR, FIGURES_DIR
 from src.data_preprocessing import run_preprocessing_pipeline
-from src.cost_matrix import build_cost_matrix
-from src.hungarian_scratch import hungarian_solve
-from src.milp_model import solve_assignment_milp, solve_assignment_lp_duals
-from src.genetic_algorithm import genetic_algorithm_solve
-from src.scenarios import FIGURE_11_COST_MATRIX, get_scenario_f_real_data
+
+if not (TABLES_DIR / "exp1_validation_scenarios.csv").exists():
+    import run_all
+    run_all.main()
 
 print("Project root:", PROJECT_ROOT)
 print("Global seed:", GLOBAL_SEED)
@@ -167,6 +164,7 @@ display(pd.read_csv(TABLES_DIR / "exp4_benchmark_summary.csv"))
     dual_sum = json.load(f)
 print("Verifikasi Dualitas Kuat Skenario A (Hungarian):", dual_sum["scenario_a_hungarian_duality"])
 print("Verifikasi Dualitas Kuat Skenario A (LP Relax): ", dual_sum["scenario_a_lp_relaxation_duality"])
+print("Verifikasi Dualitas Kuat Skenario F (LP Relax): ", dual_sum["scenario_f_lp_relaxation_duality"])
 print("Titik ambang pergeseran monotonisitas Op 1 - Produk A:", dual_sum["monotonicity_switch_hour_op1_prodA"], "jam")
 
 print("\\nTabel Sensitivitas & Potensial Dual (Skenario A):")

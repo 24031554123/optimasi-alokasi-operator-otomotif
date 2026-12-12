@@ -65,6 +65,7 @@ def compute_assignment_sensitivity(
     row_labels: Optional[Sequence[str]] = None,
     col_labels: Optional[Sequence[str]] = None,
     forbidden_threshold: float = 9_000.0,
+    is_dummy_col: Optional[np.ndarray] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, Dict]:
     """Menghitung rentang sensitivitas pasangan optimal & reduced cost pasangan non-optimal.
 
@@ -87,20 +88,35 @@ def compute_assignment_sensitivity(
     # Hitung batas kenaikan biaya (allowable_increase) tiap pasangan basis
     # dengan melarang (i, j) sementara (set biaya sangat besar) dan menyelesaikan ulang.
     big_m = float(np.max(c)) * 10.0 + 1e5
+    dummy_col_mask = (
+        np.asarray(is_dummy_col, dtype=bool)
+        if is_dummy_col is not None
+        else np.array([lbl.startswith("DUMMY_") for lbl in c_labels], dtype=bool)
+    )
+    base_forbidden_count = sum(
+        1 for r, col in base_res.assignments if c[r, col] >= forbidden_threshold
+    )
     rows_info = []
     for i, j in base_res.assignments:
         c_alt = c.copy()
         c_alt[i, j] = big_m
         alt_res = hungarian_solve(c_alt)
-        if alt_res.total_cost >= big_m - 1.0:
+        alt_forbidden_count = sum(
+            1 for r, col in alt_res.assignments if c[r, col] >= forbidden_threshold
+        )
+        uses_forbidden = (
+            c[i, j] < forbidden_threshold and alt_forbidden_count > base_forbidden_count
+        )
+        if alt_res.total_cost >= big_m - 1.0 or uses_forbidden:
             allowable_inc = float("inf")
         else:
             allowable_inc = max(0.0, alt_res.total_cost - base_res.total_cost)
 
-        # Cari alternatif non-terlarang terdekat (reduced cost terkecil di baris i selain j)
+        # Cari alternatif non-terlarang dan non-dummy terdekat (reduced cost terkecil di baris i selain j)
         rc_row = base_res.reduced_cost_matrix[i].copy()
         rc_row[j] = float("inf")
         rc_row[c[i] >= forbidden_threshold] = float("inf")
+        rc_row[dummy_col_mask] = float("inf")
         best_alt_j = int(np.argmin(rc_row))
         min_alt_rc = float(rc_row[best_alt_j])
 
@@ -133,6 +149,8 @@ def monotonicity_threshold_sweep(
     hours_grid: Optional[Sequence[float]] = None,
     row_labels: Optional[Sequence[str]] = None,
     col_labels: Optional[Sequence[str]] = None,
+    base_hours: float = 0.0,
+    constraint: Optional[np.ndarray] = None,
 ) -> pd.DataFrame:
     """Menyapu jam kerja monotonisitas (0..20 jam) pada satu pasangan operator-produk.
 
@@ -149,11 +167,12 @@ def monotonicity_threshold_sweep(
 
     records = []
     for h in hours_grid:
-        hrs = np.zeros_like(eff, dtype=float)
+        hrs = np.full_like(eff, float(base_hours), dtype=float)
         hrs[target_op_idx, target_prod_idx] = float(h)
         eff_mono = apply_monotonicity(eff, hrs)
         prep = build_cost_matrix(
             eff,
+            constraint=constraint,
             hours_worked=hrs,
             row_labels=r_labels,
             col_labels=c_labels,
@@ -168,7 +187,7 @@ def monotonicity_threshold_sweep(
             {
                 "hours_on_target_product": float(h),
                 "effective_eff_target_pair": round(float(eff_mono[target_op_idx, target_prod_idx]), 2),
-                "assigned_product": c_labels[assigned_prod_idx],
+                "assigned_product": prep.col_labels[assigned_prod_idx],
                 "still_on_target": bool(assigned_prod_idx == target_prod_idx),
                 "total_cost": round(res.total_cost, 4),
                 "total_effective_efficiency": round(total_eff, 2),
