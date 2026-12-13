@@ -1,12 +1,12 @@
 scenario,shape_real,shape_square,hungarian_cost,real_assigned_cost,scipy_cost,milp_cost,max_abs_diff,exact_match_all_3,hungarian_iters,hungarian_ms,scipy_ms,milp_ms,real_assigned_eff_mean,forbidden_assigned,notes
-Paper Figure 11 -> Figure 12,10x10,10x10,121.1,121.1,121.1,121.1,0.0,True,9,0.764,0.011,9.871,,0,Biaya Figure 12 makalah = 121.1000 (cocok eksak)
-Diagonal Validation (Hal. 12),10x10,10x10,0.0,0.0,0.0,0.0,0.0,True,1,0.113,0.01,9.084,105.0,0,
-"Scenario A (10x10, eksak)",10x10,10x10,127.0,127.0,127.0,127.0,0.0,True,5,0.403,0.011,9.537,97.3,0,
-"Scenario A (10x10, group+pert)",10x10,10x10,123.3298,123.3298,123.3298,123.3298,0.0,True,9,0.619,0.01,9.792,96.09,0,
-Scenario B (10 op x 8 prod),10x8,10x10,277.0,57.0,277.0,277.0,0.0,True,5,0.404,0.01,9.443,102.88,0,"Operator tanpa tugas (dummy col): OPERATOR 9, OPERATOR 10"
-Scenario C (8 op x 10 prod),8x10,10x10,277.0,57.0,277.0,277.0,0.0,True,8,0.7,0.009,9.157,102.88,0,"Produk antre (dummy row): J, I"
-"Scenario D (10x10, monotonisitas)",10x10,10x10,137.0,137.0,137.0,137.0,0.0,True,8,0.552,0.009,8.99,95.3,0,Op 1 (A=16j -> 82%) dialihkan ke Produk J
-"Scenario E1 (Op1-E=120%, tanpa larangan)",10x10,10x10,210.0,210.0,210.0,210.0,0.0,True,6,0.471,0.01,9.222,98.0,0,Op 1 (E=120%) ditugaskan ke Produk E
-"Scenario E2 (Op1-E=120%, larang Op1-E)",10x10,10x10,237.0,237.0,237.0,237.0,0.0,True,8,0.591,0.01,9.544,95.3,0,"Setelah E dilarang, Op 1 dialihkan ke Produk J"
-"Scenario F (Data Riil 55x12, tanpa mono)",55x12,55x55,6589.7611,389.9093,6589.7611,6589.7611,0.0,True,51,9.558,0.036,130.163,111.69,0,12 produk dialokasikan tanpa pelanggaran kompetensi
-"Scenario F (Data Riil 55x12, dengan mono)",55x12,55x55,6590.0944,390.2426,6590.0944,6590.0944,0.0,True,52,10.224,0.04,158.218,111.66,0,
+Paper Figure 11 -> Figure 12,10x10,10x10,121.1,121.1,121.1,121.1,0.0,True,9,1.513,0.017,13.663,,0,Biaya Figure 12 makalah = 121.1000 (cocok eksak)
+Diagonal Validation (Hal. 12),10x10,10x10,0.0,0.0,0.0,0.0,0.0,True,1,0.225,0.015,13.485,105.0,0,
+"Scenario A (10x10, eksak)",10x10,10x10,127.0,127.0,127.0,127.0,0.0,True,5,0.749,0.017,13.245,97.3,0,
+"Scenario A (10x10, group+pert)",10x10,10x10,123.3298,123.3298,123.3298,123.3298,0.0,True,9,1.244,0.016,13.812,96.09,0,
+Scenario B (10 op x 8 prod),10x8,10x10,277.0,57.0,277.0,277.0,0.0,True,5,0.739,0.016,13.501,102.88,0,"Operator tanpa tugas (dummy col): OPERATOR 9, OPERATOR 10"
+Scenario C (8 op x 10 prod),8x10,10x10,277.0,57.0,277.0,277.0,0.0,True,8,1.136,0.016,15.599,102.88,0,"Produk antre (dummy row): J, I"
+"Scenario D (10x10, monotonisitas)",10x10,10x10,137.0,137.0,137.0,137.0,0.0,True,8,1.13,0.018,13.42,95.3,0,Op 1 (A=16j -> 82%) dialihkan ke Produk J
+"Scenario E1 (Op1-E=120%, tanpa larangan)",10x10,10x10,210.0,210.0,210.0,210.0,0.0,True,6,0.85,0.017,14.989,98.0,0,Op 1 (E=120%) ditugaskan ke Produk E
+"Scenario E2 (Op1-E=120%, larang Op1-E)",10x10,10x10,237.0,237.0,237.0,237.0,0.0,True,8,1.363,0.022,16.288,95.3,0,"Setelah E dilarang, Op 1 dialihkan ke Produk J"
+"Scenario F (Data Riil 55x12, tanpa mono)",55x12,55x55,6589.7611,389.9093,6589.7611,6589.7611,0.0,True,51,28.026,0.095,240.835,111.69,0,12 produk dialokasikan tanpa pelanggaran kompetensi
+"Scenario F (Data Riil 55x12, dengan mono)",55x12,55x55,6590.0944,390.2426,6590.0944,6590.0944,0.0,True,52,18.731,0.066,241.22,111.66,0,

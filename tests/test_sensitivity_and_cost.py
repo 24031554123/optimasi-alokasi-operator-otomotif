@@ -14,6 +14,7 @@ from src.sensitivity_duality import (
     compute_assignment_sensitivity,
     monotonicity_threshold_sweep,
 )
+from experiments.exp4_benchmark_scaling import _holm_bonferroni, _wilcoxon_rank_biserial
 
 
 def test_multi_operator_product_expansion():
@@ -152,3 +153,15 @@ def test_sensitivity_infeasible_base_and_sweep_base_hours_constraint():
 
     sc_e_unrestricted = get_scenario_e(exclude_op1_prod_e=False)
     assert "tanpa kendala" in sc_e_unrestricted["description"]
+
+
+def test_holm_bonferroni_and_rank_biserial_helpers():
+    raw_p = [0.001, 0.04, 0.03, 0.20]
+    adj = _holm_bonferroni(raw_p)
+    # Urutan terurut: 0.001*4=0.004, 0.03*3=0.09, 0.04*2=0.09 (monoton), 0.20*1=0.20
+    assert np.allclose(adj, [0.004, 0.09, 0.09, 0.20])
+    assert all(0.0 <= p <= 1.0 for p in adj)
+
+    assert np.isclose(_wilcoxon_rank_biserial(np.array([1.0, 2.0, 3.0])), 1.0)
+    assert np.isclose(_wilcoxon_rank_biserial(np.array([-1.0, -2.0, -3.0])), -1.0)
+    assert np.isclose(_wilcoxon_rank_biserial(np.array([0.0, 0.0])), 0.0)

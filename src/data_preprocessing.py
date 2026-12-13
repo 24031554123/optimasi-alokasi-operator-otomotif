@@ -84,6 +84,32 @@ def clean_booking_data(
     dropped_ops = set(all_operators) - set(df_clean["OP_ID"].dropna().astype(int).unique())
     dropped_prods = set(all_products) - set(df_clean["PRODUCT_NUMBER"].dropna().astype(str).unique())
 
+    if len(df_valid_basic) > 0:
+        eff_raw_s = df_valid_basic["EFFICIENCY_PCT"]
+        raw_efficiency_distribution = {
+            "p50": round(float(eff_raw_s.quantile(0.50)), 2),
+            "p90": round(float(eff_raw_s.quantile(0.90)), 2),
+            "p95": round(float(eff_raw_s.quantile(0.95)), 2),
+            "p99": round(float(eff_raw_s.quantile(0.99)), 2),
+            "max": round(float(eff_raw_s.max()), 2),
+            "count_below_10": int((eff_raw_s < min_eff).sum()),
+            "count_150_to_200": int(((eff_raw_s >= 150.0) & (eff_raw_s <= 200.0)).sum()),
+            "count_200_to_300": int(((eff_raw_s > 200.0) & (eff_raw_s <= 300.0)).sum()),
+            "count_above_300": int((eff_raw_s > 300.0).sum()),
+        }
+    else:
+        raw_efficiency_distribution = {
+            "p50": None,
+            "p90": None,
+            "p95": None,
+            "p99": None,
+            "max": None,
+            "count_below_10": 0,
+            "count_150_to_200": 0,
+            "count_200_to_300": 0,
+            "count_above_300": 0,
+        }
+
     if len(df_clean) > 0:
         eff_s = df_clean["EFFICIENCY_PCT"]
         std_val = eff_s.std()
@@ -116,6 +142,7 @@ def clean_booking_data(
         "products_without_clean_records": sorted(list(dropped_prods)),
         "efficiency_bounds_pct": [min_eff, max_eff],
         "booking_seconds_bounds": [min_sec, max_sec],
+        "raw_efficiency_distribution": raw_efficiency_distribution,
         "clean_efficiency_stats": clean_eff_stats,
     }
     return df_clean, summary
@@ -206,6 +233,21 @@ def run_preprocessing_pipeline(
     summary["operators_per_product"] = {
         col: int(constraint_mat[col].sum()) for col in constraint_mat.columns
     }
+    if len(df_clean) > 0:
+        pair_counts = df_clean.groupby(["OP_ID", "PRODUCT_NUMBER"]).size()
+        summary["competency_depth_diagnostics"] = {
+            "pairs_with_1_record": int((pair_counts == 1).sum()),
+            "pairs_with_ge_2_records": int((pair_counts >= 2).sum()),
+            "pairs_with_ge_5_records": int((pair_counts >= 5).sum()),
+            "median_records_per_qualified_pair": round(float(pair_counts.median()), 2),
+        }
+    else:
+        summary["competency_depth_diagnostics"] = {
+            "pairs_with_1_record": 0,
+            "pairs_with_ge_2_records": 0,
+            "pairs_with_ge_5_records": 0,
+            "median_records_per_qualified_pair": None,
+        }
 
     # Simpan berkas hasil
     df_clean.to_csv(output_dir / "cleaned_booking_data.csv", index=False)

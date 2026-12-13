@@ -23,6 +23,17 @@
     30.0,
     36000.0
   ],
+  "raw_efficiency_distribution": {
+    "p50": 93.36,
+    "p90": 125.44,
+    "p95": 137.14,
+    "p99": 412.69,
+    "max": 2093.02,
+    "count_below_10": 0,
+    "count_150_to_200": 34,
+    "count_200_to_300": 13,
+    "count_above_300": 28
+  },
   "clean_efficiency_stats": {
     "mean": 93.96,
     "median": 92.74,
@@ -49,5 +60,11 @@
     "G": 37,
     "H": 17,
     "I": 3
+  },
+  "competency_depth_diagnostics": {
+    "pairs_with_1_record": 15,
+    "pairs_with_ge_2_records": 178,
+    "pairs_with_ge_5_records": 125,
+    "median_records_per_qualified_pair": 6.0
   }
 }

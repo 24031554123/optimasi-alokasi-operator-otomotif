@@ -237,3 +237,122 @@ def hungarian_solve(
         solve_time_sec=elapsed,
         step_history=history,
     )
+
+
+def hungarian_solve_o3(
+    cost_matrix: np.ndarray,
+    tol: float = 1e-9,
+) -> HungarianResult:
+    """Menyelesaikan masalah penugasan minimasi biaya dengan Kuhn–Munkres O(n^3).
+
+    Menggunakan algoritma *shortest augmenting path* (Jonker–Volgenant / array slack
+    1-indexed) sehingga kompleksitas waktu worst-case adalah O(n^3), sekaligus
+    menghasilkan potensial dual eksak (u, v) yang memenuhi Strong Duality.
+    """
+    t0 = time.perf_counter()
+    c_orig = np.asarray(cost_matrix, dtype=float)
+    if c_orig.ndim != 2:
+        raise ValueError("cost_matrix harus berbentuk matriks 2 dimensi.")
+    if not np.isfinite(c_orig).all():
+        raise ValueError("cost_matrix mengandung NaN atau Inf.")
+
+    m, k = c_orig.shape
+    if m == 0 or k == 0:
+        raise ValueError("cost_matrix tidak boleh kosong.")
+
+    scale = float(np.max(np.abs(c_orig)))
+    eff_tol = tol * scale if scale > 0.0 else tol
+
+    n = max(m, k)
+    if m != k:
+        c_sq = np.zeros((n, n), dtype=float)
+        c_sq[:m, :k] = c_orig
+    else:
+        c_sq = c_orig
+
+    # Konversi ke list Python 2D untuk loop dalam O(n^3) yang cepat tanpa overhead indexing NumPy
+    c_rows = c_sq.tolist()
+    u = [0.0] * (n + 1)
+    v = [0.0] * (n + 1)
+    p = [0] * (n + 1)
+    way = [0] * (n + 1)
+    inf = float("inf")
+
+    for i in range(1, n + 1):
+        p[0] = i
+        j0 = 0
+        minv = [inf] * (n + 1)
+        used = [False] * (n + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta = inf
+            j1 = 0
+            row_i0 = c_rows[i0 - 1]
+            u_i0 = u[i0]
+            for j in range(1, n + 1):
+                if not used[j]:
+                    cur = row_i0[j - 1] - u_i0 - v[j]
+                    if cur < minv[j]:
+                        minv[j] = cur
+                        way[j] = j0
+                    if minv[j] < delta:
+                        delta = minv[j]
+                        j1 = j
+            for j in range(n + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+
+    row_to_col = [-1] * n
+    for j in range(1, n + 1):
+        if p[j] > 0:
+            row_to_col[p[j] - 1] = j - 1
+
+    assignments = sorted(
+        [(r, row_to_col[r]) for r in range(n) if r < m and row_to_col[r] < k]
+    )
+    row_ind = np.array([r for r, _ in assignments], dtype=int)
+    col_ind = np.array([c for _, c in assignments], dtype=int)
+    total_cost = float(sum(c_orig[r, c] for r, c in assignments))
+
+    u_arr = np.array(u[1:], dtype=float)
+    v_arr = np.array(v[1:], dtype=float)
+    if m > k:
+        d = float(v_arr[k])
+        u_arr += d
+        v_arr -= d
+    elif m < k:
+        d = float(u_arr[m])
+        u_arr -= d
+        v_arr += d
+
+    dual_u = u_arr[:m].copy()
+    dual_v = v_arr[:k].copy()
+    reduced = c_orig - dual_u[:, None] - dual_v[None, :]
+    reduced[np.abs(reduced) <= eff_tol] = 0.0
+    elapsed = time.perf_counter() - t0
+
+    return HungarianResult(
+        row_ind=row_ind,
+        col_ind=col_ind,
+        assignments=assignments,
+        total_cost=total_cost,
+        dual_u=dual_u,
+        dual_v=dual_v,
+        reduced_cost_matrix=reduced,
+        iterations=n,
+        solve_time_sec=elapsed,
+        step_history=None,
+    )

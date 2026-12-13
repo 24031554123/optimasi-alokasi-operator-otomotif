@@ -244,7 +244,7 @@ def _verify_grouping_and_perturbation() -> pd.DataFrame:
                     "eff_loss_vs_exact_pct": round(eff_loss_pct, 4) + 0.0,
                     "unique_schedules_out_of_30": int(unique_sols),
                     "mean_operators_rotated_vs_exact": round(float(np.mean(changed_counts)), 2),
-                    "mean_distinct_products_per_operator": round(
+                    "mean_distinct_operators_per_product": round(
                         float(np.mean(distinct_per_slot)), 2
                     ),
                 }

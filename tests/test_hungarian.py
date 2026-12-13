@@ -5,7 +5,7 @@ import pytest
 from scipy.optimize import linear_sum_assignment
 
 from src.cost_matrix import apply_monotonicity, build_cost_matrix, group_similar_efficiencies
-from src.hungarian_scratch import hungarian_solve
+from src.hungarian_scratch import hungarian_solve, hungarian_solve_o3
 from src.scenarios import (
     FIGURE_10_EFFICIENCY,
     FIGURE_11_COST_MATRIX,
@@ -162,3 +162,43 @@ def test_hungarian_rectangular_strong_duality():
                 for c in range(k):
                     if c not in assigned_cols:
                         assert np.isclose(res.dual_v[c], 0.0, atol=1e-7)
+
+
+def test_hungarian_o3_matches_6step_and_scipy_with_strong_duality():
+    rng = np.random.default_rng(2026)
+
+    # 1. Figure 11 makalah
+    res11 = hungarian_solve_o3(FIGURE_11_COST_MATRIX)
+    ref11 = hungarian_solve(FIGURE_11_COST_MATRIX)
+    assert np.isclose(res11.total_cost, ref11.total_cost, atol=1e-9)
+    dual11 = verify_duality_conditions(
+        FIGURE_11_COST_MATRIX, res11.assignments, res11.dual_u, res11.dual_v
+    )
+    assert dual11["is_dual_feasible"] and dual11["satisfies_strong_duality"]
+
+    # 2. Persegi acak berbagai ukuran, skala ekstrem, dan biaya negatif
+    for cost in [
+        rng.uniform(0.0, 100.0, size=(25, 25)),
+        rng.uniform(-50.0, 20.0, size=(10, 10)),
+        np.array([[1e-10, 5e-10], [5e-10, 1e-10]]),
+        rng.uniform(1e10, 1e11, size=(6, 6)),
+    ]:
+        res = hungarian_solve_o3(cost)
+        r_ref, c_ref = linear_sum_assignment(cost)
+        ref_cost = float(cost[r_ref, c_ref].sum())
+        assert np.isclose(res.total_cost, ref_cost, rtol=1e-9, atol=1e-9)
+        dual_chk = verify_duality_conditions(cost, res.assignments, res.dual_u, res.dual_v, tol=1e-4)
+        assert dual_chk["is_dual_feasible"]
+        assert dual_chk["satisfies_complementary_slackness"]
+        assert dual_chk["satisfies_strong_duality"]
+
+    # 3. Persegi panjang m > k dan m < k (termasuk strong duality persegi panjang)
+    for m, k in [(12, 5), (5, 12), (55, 12)]:
+        cost = rng.uniform(-10.0, 40.0, size=(m, k))
+        res = hungarian_solve_o3(cost)
+        r_ref, c_ref = linear_sum_assignment(cost)
+        assert len(res.assignments) == min(m, k)
+        assert np.isclose(res.total_cost, float(cost[r_ref, c_ref].sum()), atol=1e-7)
+        reduced = cost - res.dual_u[:, None] - res.dual_v[None, :]
+        assert float(np.min(reduced)) >= -1e-7
+        assert np.isclose(float(res.dual_u.sum() + res.dual_v.sum()), res.total_cost, atol=1e-7)

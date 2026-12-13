@@ -58,6 +58,11 @@ def test_pipeline_creates_processed_artifacts(tmp_path):
     assert (tmp_path / "constraint_matrix_55x12.csv").exists()
     assert (tmp_path / "cleaning_summary.json").exists()
     assert res["summary"]["matrix_shape"] == [55, 12]
+    assert "raw_efficiency_distribution" in res["summary"]
+    assert "competency_depth_diagnostics" in res["summary"]
+    assert res["summary"]["raw_efficiency_distribution"]["count_above_300"] >= 0
+    assert res["summary"]["competency_depth_diagnostics"]["pairs_with_1_record"] >= 0
+    json.dumps(res["summary"], allow_nan=False)
 
 
 def test_cleaning_filters_nan_time_cycle_and_handles_nat_dates():

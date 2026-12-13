@@ -1,3 +1,5 @@
-variant,optimal_real_cost,ga_mean_cost,mean_gap_pct,mean_forbidden_violations,zero_violation_runs,mean_time_ms
-GA Penalti Murni (tanpa repair),389.9093,424.7329,8.93,0.0,5/5,229.31
-GA + Swap Repair,389.9093,389.9093,0.0,0.0,5/5,674.1
+variant,crossover,repair_forbidden,repair_cost_guided,optimal_real_cost,ga_mean_cost,mean_gap_pct,mean_forbidden_violations,zero_violation_runs,mean_time_ms
+GA-OX Penalti Murni (tanpa repair),OX,False,False,389.9093,410.0484,5.17,0.0,5/5,203.47
+GA-PMX Penalti Murni (tanpa repair),PMX,False,False,389.9093,408.0989,4.67,0.0,5/5,187.92
+GA-PMX + Feasibility Repair,PMX,True,False,389.9093,389.9093,0.0,0.0,5/5,287.7
+GA-PMX + Cost-Guided Swap Repair (Memetic),PMX,True,True,389.9093,389.9093,0.0,0.0,5/5,276.37

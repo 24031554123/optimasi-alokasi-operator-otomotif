@@ -118,9 +118,16 @@ def run_exp3_ga_tuning() -> Dict:
     c_f_real = prep_f.cost_matrix[: prep_f.n_real_rows, : prep_f.n_real_cols]
     opt_f_real_cost = float(sum(c_f_real[r, c] for r, c in real_opt_pairs))
 
+    repair_variants = [
+        ("GA-OX Penalti Murni (tanpa repair)", "ox", False, False),
+        ("GA-PMX Penalti Murni (tanpa repair)", "pmx", False, False),
+        ("GA-PMX + Feasibility Repair", "pmx", True, False),
+        ("GA-PMX + Cost-Guided Swap Repair (Memetic)", "pmx", True, True),
+    ]
+
     repair_rows = []
     repair_curves = {"generation": list(range(201))}
-    for use_repair in [False, True]:
+    for label, cx_type, use_repair, cost_guided in repair_variants:
         costs, viols, times_ms, hists = [], [], [], []
         for sd in tuning_seeds:
             res_f = genetic_algorithm_solve(
@@ -130,9 +137,10 @@ def run_exp3_ga_tuning() -> Dict:
                 generations=200,
                 crossover_rate=0.85,
                 mutation_rate=0.20,
-                crossover_type="ox",
+                crossover_type=cx_type,
                 elitism_count=4,
                 repair_forbidden=use_repair,
+                repair_cost_guided=cost_guided,
                 seed=sd,
             )
             costs.append(res_f.best_cost)
@@ -140,11 +148,13 @@ def run_exp3_ga_tuning() -> Dict:
             times_ms.append(res_f.solve_time_sec * 1000.0)
             hists.append(res_f.best_cost_history)
 
-        label = "GA + Swap Repair" if use_repair else "GA Penalti Murni (tanpa repair)"
         repair_curves[label] = np.mean(hists, axis=0).tolist()
         repair_rows.append(
             {
                 "variant": label,
+                "crossover": cx_type.upper(),
+                "repair_forbidden": use_repair,
+                "repair_cost_guided": cost_guided,
                 "optimal_real_cost": round(opt_f_real_cost, 4),
                 "ga_mean_cost": round(float(np.mean(costs)), 4),
                 "mean_gap_pct": round(

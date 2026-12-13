@@ -1,0 +1,4 @@
+n,n_seeds,ga_pop,ga_generations,ga_evaluations,hungarian_6step_ms_mean,hungarian_o3_ms_mean,scipy_ms_mean,ga_pmx_scaled_gap_mean_pct,ga_pmx_scaled_gap_std_pct,ga_pmx_scaled_ms_mean,slowdown_vs_hungarian_o3
+20,10,150,200,30000,1.854,0.555,0.029,16.126,12.321,294.02,530.1
+40,10,150,400,60000,9.531,2.413,0.086,70.944,27.635,922.61,382.3
+60,10,150,600,90000,15.231,5.804,0.165,165.013,51.201,1566.85,270.0

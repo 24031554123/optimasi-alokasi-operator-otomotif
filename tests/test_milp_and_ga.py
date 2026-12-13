@@ -177,3 +177,36 @@ def test_milp_validation_and_rectangular_inputs():
         assert res_milp.feasible
         assert len(res_milp.assignments) == min(m, k)
         assert np.isclose(res_milp.total_cost, float(cost[r_ref, c_ref].sum()), atol=1e-6)
+
+
+def test_ga_compact_rectangular_k_permutation_and_repair_modes():
+    rng = np.random.default_rng(314)
+    # Uji dua orientasi persegi panjang: m > k (seperti 55x12) dan m < k
+    for m, k in [(20, 6), (6, 20)]:
+        cost = rng.uniform(1.0, 50.0, size=(m, k))
+        cons = np.ones((m, k), dtype=int)
+        cons[0, 0] = 0
+        cons[1, 1] = 0
+        cost[cons == 0] = 10_000.0
+
+        for cx in ("ox", "pmx"):
+            for guided in (False, True):
+                res = genetic_algorithm_solve(
+                    cost,
+                    constraint_matrix=cons,
+                    pop_size=40,
+                    generations=30,
+                    crossover_type=cx,
+                    repair_forbidden=True,
+                    repair_cost_guided=guided,
+                    seed=42,
+                )
+                assert res.params["representation"] == "k-permutation"
+                assert res.params["repair_cost_guided"] is guided
+                assert len(res.assignments) == min(m, k)
+                rows = [r for r, _ in res.assignments]
+                cols = [c for _, c in res.assignments]
+                assert len(set(rows)) == min(m, k)
+                assert len(set(cols)) == min(m, k)
+                assert res.forbidden_violations == 0
+                assert np.isclose(res.best_cost_history[-1], res.best_cost, atol=1e-9)

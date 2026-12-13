@@ -110,12 +110,14 @@ def plot_fig2_ga_convergence() -> None:
     # Panel B: Ablasi Swap Repair pada data riil 55x12 (skala log karena penalti 10.000)
     df_abl = pd.read_csv(TABLES_DIR / "exp3_ga_repair_ablation_real55x12.csv")
     opt_real = float(df_abl["optimal_real_cost"].iloc[0])
-    for col, color in [
-        ("GA Penalti Murni (tanpa repair)", "#DC2626"),
-        ("GA + Swap Repair", "#16A34A"),
+    for col, color, ls in [
+        ("GA-OX Penalti Murni (tanpa repair)", "#DC2626", "-"),
+        ("GA-PMX Penalti Murni (tanpa repair)", "#F97316", "-."),
+        ("GA-PMX + Feasibility Repair", "#2563EB", "--"),
+        ("GA-PMX + Cost-Guided Swap Repair (Memetic)", "#16A34A", "-"),
     ]:
         if col in df_real.columns:
-            axes[1].plot(df_real["generation"], df_real[col], lw=2.1, label=col, color=color)
+            axes[1].plot(df_real["generation"], df_real[col], lw=2.0, linestyle=ls, label=col, color=color)
     axes[1].axhline(
         opt_real,
         color="black",
@@ -124,10 +126,10 @@ def plot_fig2_ga_convergence() -> None:
         label=f"Optimal Eksak Hungarian ({opt_real:.2f})",
     )
     axes[1].set_yscale("log")
-    axes[1].set_title("(b) Konvergensi GA pada Data Industri Riil 55×12 (Skala Log)")
+    axes[1].set_title("(b) Konvergensi GA Kompak pada Data Riil 55×12 (Skala Log)")
     axes[1].set_xlabel("Generasi")
     axes[1].set_ylabel("Biaya Terbaik + Penalti (Skala Log)")
-    axes[1].legend(frameon=True)
+    axes[1].legend(fontsize=8, frameon=True)
 
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "fig2_ga_convergence_tuning.png")
@@ -175,8 +177,11 @@ def plot_fig4_scaling_runtime() -> None:
     # Panel A: Runtime (skala log) vs n
     axes[0].plot(df_sum["n"], df_sum["scipy_ms_mean"], marker="o", lw=2, color="#16A34A",
                  label="SciPy linear_sum_assignment (C++)")
+    if "hungarian_o3_ms_mean" in df_sum.columns:
+        axes[0].plot(df_sum["n"], df_sum["hungarian_o3_ms_mean"], marker="P", lw=2, color="#0EA5E9",
+                     label="Hungarian O(n^3) From Scratch (Python)")
     axes[0].plot(df_sum["n"], df_sum["hungarian_ms_mean"], marker="s", lw=2, color="#2563EB",
-                 label="Hungarian From Scratch (Python)")
+                 label="Hungarian 6-Step From Scratch (Python)")
     axes[0].plot(df_sum["n"], df_sum["milp_ms_mean"], marker="^", lw=2, color="#7C3AED",
                  label="MILP PuLP (Exact Solver, 5 seeds)")
     axes[0].plot(df_sum["n"], df_sum["ga_ox_ms_mean"], marker="D", lw=2, color="#DC2626",
